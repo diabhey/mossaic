@@ -1,0 +1,70 @@
+{
+  // Mossaic Admin — OpenClaw gateway on Slack
+  // Employees use this to manage the Moss knowledge base
+
+  channels: {
+    slack: {
+      enabled: true,
+      mode: "socket",
+      appToken: "${SLACK_APP_TOKEN}",
+      botToken: "${SLACK_BOT_TOKEN}",
+
+      // Only approved workspace members can interact
+      dmPolicy: "open",
+
+      // Channel allowlist — add your workspace channel IDs
+      groupPolicy: "allowlist",
+      channels: {
+        // #knowledge-mgmt channel
+        // "C0123456789": {}
+      },
+
+      capabilities: {
+        interactiveReplies: true,
+      },
+    },
+  },
+
+  agents: {
+    defaults: {
+      model: "anthropic:claude-sonnet-4-20250514",
+    },
+    list: [
+      {
+        id: "concierge",
+        default: true,
+        name: "Mossaic Admin",
+        workspace: "./agents/concierge",
+        skills: ["moss-knowledge"],
+        tools: {
+          allow: [
+            "moss_query",
+            "moss_index",
+            "moss_status",
+            "moss_get_docs",
+            "moss_get_index",
+            "moss_job_status",
+            "moss_add_docs",
+            "neon_sql",
+            "web_fetch",
+            "read_pdf",
+          ],
+        },
+      },
+    ],
+  },
+
+  plugins: {
+    "moss-knowledge": {
+      projectId: "${MOSS_PROJECT_ID}",
+      projectKey: "${MOSS_PROJECT_KEY}",
+      indexName: "${MOSS_INDEX_NAME}",
+      modelId: "moss-minilm",
+      searchMode: "default",
+      alwaysRetrieve: false,
+      autoIndex: true,
+      chunkSize: 400,
+      chunkOverlap: 0.1,
+    },
+  },
+}
