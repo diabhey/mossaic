@@ -1,0 +1,14 @@
+{
+  "id": "opik-openclaw",
+  "type": "hook",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "apiKey": { "type": "string" },
+      "baseUrl": { "type": "string" },
+      "projectName": { "type": "string" },
+      "workspace": { "type": "string" }
+    },
+    "required": ["apiKey"]
+  }
+}

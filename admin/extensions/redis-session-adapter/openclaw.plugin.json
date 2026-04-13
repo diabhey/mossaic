@@ -1,0 +1,12 @@
+{
+  "id": "redis-session-adapter",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "redisUrl": { "type": "string" },
+      "lockTtlMs": { "type": "number" },
+      "sessionTtlDays": { "type": "number" }
+    },
+    "required": ["redisUrl"]
+  }
+}

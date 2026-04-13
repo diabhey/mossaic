@@ -1,0 +1,12 @@
+{
+  "id": "neon-sql",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "connectionString": { "type": "string" },
+      "poolSize": { "type": "number" },
+      "statementTimeoutMs": { "type": "number" }
+    },
+    "required": ["connectionString"]
+  }
+}

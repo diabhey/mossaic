@@ -1,0 +1,26 @@
+{
+  "name": "@openclaw/analytics",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Track session metadata in Neon (start, end, duration, message count, Opik trace link)",
+  "type": "module",
+  "dependencies": {
+    "pg": "^8.13.0"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.11.0"
+  },
+  "peerDependencies": {
+    "openclaw": ">=2026.3.2"
+  },
+  "peerDependenciesMeta": {
+    "openclaw": {
+      "optional": true
+    }
+  },
+  "openclaw": {
+    "extensions": [
+      "./index.ts"
+    ]
+  }
+}

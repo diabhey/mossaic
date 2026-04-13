@@ -1,0 +1,25 @@
+{
+  "name": "@openclaw/moss-knowledge",
+  "version": "2026.3.6",
+  "private": true,
+  "description": "OpenClaw Moss knowledge plugin — index, query, and auto-index documents via the Moss API",
+  "type": "module",
+  "dependencies": {
+    "@moss-dev/moss": "^1.0.0",
+    "@sinclair/typebox": "0.34.48",
+    "typescript": "^5.9.3"
+  },
+  "peerDependencies": {
+    "openclaw": ">=2026.3.2"
+  },
+  "peerDependenciesMeta": {
+    "openclaw": {
+      "optional": true
+    }
+  },
+  "openclaw": {
+    "extensions": [
+      "./index.ts"
+    ]
+  }
+}

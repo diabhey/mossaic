@@ -1,0 +1,21 @@
+{
+  "id": "moss-knowledge",
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "projectId": { "type": "string" },
+      "projectKey": { "type": "string" },
+      "indexName": { "type": "string" },
+      "modelId": { "type": "string", "enum": ["moss-minilm", "moss-mediumlm", "custom"] },
+      "searchMode": { "type": "string", "enum": ["default", "keyword", "semantic"] },
+      "scoreThreshold": { "type": "number", "minimum": 0, "maximum": 1 },
+      "alwaysRetrieve": { "type": "boolean" },
+      "autoIndex": { "type": "boolean" },
+      "autoLoadIndex": { "type": "boolean" },
+      "chunkSize": { "type": "number" },
+      "chunkOverlap": { "type": "number" }
+    },
+    "required": ["projectId", "projectKey"]
+  }
+}

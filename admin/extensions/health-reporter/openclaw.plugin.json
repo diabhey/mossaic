@@ -1,0 +1,11 @@
+{
+  "id": "health-reporter",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "redisUrl": { "type": "string" },
+      "heartbeatIntervalMs": { "type": "number" }
+    },
+    "required": ["redisUrl"]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "name": "@openclaw/neon-sql",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Neon serverless Postgres plugin — exposes neon_sql tool for structured queries",
+  "type": "module",
+  "dependencies": {
+    "@sinclair/typebox": "^0.34.0",
+    "pg": "^8.13.0"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.11.0"
+  },
+  "peerDependencies": {
+    "openclaw": ">=2026.3.2"
+  },
+  "peerDependenciesMeta": {
+    "openclaw": {
+      "optional": true
+    }
+  },
+  "openclaw": {
+    "extensions": [
+      "./index.ts"
+    ]
+  }
+}
