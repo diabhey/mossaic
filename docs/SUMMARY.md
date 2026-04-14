@@ -129,7 +129,7 @@ Run `cd voice-agent && uv run python build_index.py` after the Moss env
 vars are set. This creates the index with the 15 Moss-focused docs.
 
 ### Deploy targets
-- `web/` → Cloudflare Workers via OpenNext (the Dockerfile is a fallback for self-hosting). Currently blocked on a `@moss-dev/moss-core` native-binding issue; see `docs/deploy.md` for the diagnosis + the direct-`fetch()` workaround path.
+- `web/` → Vercel (the Dockerfile is a fallback for self-hosting). Vercel's free tier is enough for the showcase and Moss covers any upgrades. Cloudflare Workers was evaluated and deferred because `@moss-dev/moss-core` ships napi-rs native bindings with no WASI variant — `docs/deploy.md` has the full diagnosis if we revisit.
 - `voice-agent/` → **Moss platform** via `moss-agent deploy` (Fork B).
   The Dockerfile remains as a fallback but the first-class deploy path is
   now the managed Moss runtime; check `moss-agent logs` and
@@ -341,7 +341,7 @@ directly.
   "mossaic": {
     "repo": "diabhey/mossaic",
     "bootstrap": "scripts/bootstrap.sh",
-    "description": "Voice-first Moss + OpenClaw showcase (admin surface only — web/voice-agent deploy via Cloudflare Workers and the Moss platform)",
+    "description": "Voice-first Moss + OpenClaw showcase (admin surface only — web/voice-agent deploy via Vercel and the Moss platform)",
     "default_branch": "main"
   }
   ```

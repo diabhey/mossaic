@@ -7,7 +7,7 @@ flow.
 
 | Surface | Deploy target | Path |
 |---|---|---|
-| `web/` | Cloudflare Workers (via OpenNext) — blocked, see below | [§ Web](#web--cloudflare-workers-via-opennext) |
+| `web/` | Vercel | [§ Web](#web--vercel) |
 | `voice-agent/` | Moss platform | [§ Voice agent](#voice-agent--moss-platform) |
 | `admin/` | Your own VM (argus-driven or manual) | [§ Admin](#admin--with-argus) / [§ manual](#admin--without-argus) |
 
@@ -30,157 +30,80 @@ The full list lives in `.env.example` at the repo root.
 
 ---
 
-## Web — Cloudflare Workers (via OpenNext)
+## Web — Vercel
 
-Target: Cloudflare Workers using
-[`@opennextjs/cloudflare`](https://www.npmjs.com/package/@opennextjs/cloudflare),
-matching the pattern used by `diabhey/diabhey.com` (see
-`diabhey.com/wrangler.toml` + `diabhey.com/open-next.config.ts`).
+Standard Next.js 16 deploy. Vercel's free tier is enough for the
+showcase and Moss is on the hook for any upgrades, so there's no
+reason to over-think this.
 
-### The blocker (read before deploying)
-
-`web/app/actions.ts` currently imports `@moss-dev/moss` for the Alpha
-Slider hybrid-search server action. That package pulls in
-`@moss-dev/moss-core@0.8.7`, which ships **napi-rs native Node
-addons** (`js-binding.darwin-arm64.node`, `.linux-x64-gnu.node`, etc.)
-and has no functional WASI fallback (`@moss-dev/moss-core-wasm32-wasi`
-is referenced in the loader but not published to npm).
-
-Cloudflare Workers is a V8 isolate runtime and **cannot load `.node`
-files even with `nodejs_compat`** — that flag polyfills Node built-ins
-like `fs`/`path`, not native addons. So importing `@moss-dev/moss` at
-all from a Worker throws at module-load time, because moss-core's
-`index.js` unconditionally throws if no binding loads, and the SDK's
-`MossClient` constructor instantiates `new IndexManager(...)` +
-`new ManageClient(...)` (both native) on every instance.
-
-`@moss-tools/voice-server` (used by the token-mint route at
-`web/app/api/connection-details/route.ts`) is **pure JS — no native
-bindings** — so that route is safe on Workers today. Only the Alpha
-Slider server action is blocked.
-
-### The path forward (Option 1 — recommended)
-
-Bypass the SDK for the query path and call Moss's cloud endpoint
-directly via `fetch()`:
-
-```ts
-// web/app/actions.ts (sketch)
-"use server";
-
-const MOSS_QUERY_URL = process.env.MOSS_QUERY_URL!;   // e.g. https://api.moss.dev/query
-
-export async function searchMoss(query: string, opts: { topK?: number; alpha?: number } = {}) {
-  const res = await fetch(MOSS_QUERY_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      query,
-      indexName: process.env.MOSS_INDEX_NAME,
-      projectId: process.env.MOSS_PROJECT_ID,
-      projectKey: process.env.MOSS_PROJECT_KEY,
-      topK: opts.topK ?? 10,
-      // alpha: opts.alpha,   // TODO: confirm field name with Moss team
-    }),
-  });
-  if (!res.ok) throw new Error(`moss query failed: ${res.status}`);
-  return (await res.json()) as { docs: Array<{ id: string; score: number; text: string; metadata?: Record<string, string> }>; timeTakenInMs: number; query: string };
-}
-```
-
-The field shape is derived from reading the obfuscated SDK dist
-(`web/node_modules/.pnpm/@moss-dev+moss@1.0.0/.../dist/index.esm.js`).
-The cloud path in the SDK already uses plain `fetch()` with
-`Content-Type: application/json` and a body containing
-`{ query, indexName, projectId, projectKey, topK, queryEmbedding? }`.
-The field for hybrid weighting (`alpha`) isn't visible in the cloud
-request, only in the local-index path — that's an open question for
-the Moss team: does the cloud endpoint support `alpha`, or is it a
-local-index-only knob in v1?
-
-**Two things needed before this can land:**
-
-1. The production value of `CLOUD_API_MANAGE_URL` (a constant baked
-   into the native moss-core binding). Either ask Moss for the public
-   HTTP endpoint, or run `node -e "console.log(require('@moss-dev/moss-core').CLOUD_API_MANAGE_URL)"`
-   on any Node-capable host and commit the result as `MOSS_QUERY_URL`
-   in `.env`.
-2. Confirmation from the Moss team that the cloud `/query` endpoint
-   accepts an `alpha` parameter — otherwise the slider has to stay on
-   the default BM25/vector mix and the "drag between keyword and
-   semantic" UX has to be rethought.
-
-Alternative options if Option 1 doesn't fly:
-
-- **Option 2** — deploy web/ to a Node-capable runtime (Vercel, Fly,
-  a VM) instead of CF Workers. Simplest, contradicts the CF directive.
-- **Option 3** — split web/: voice widget on Workers, slider server
-  action on a tiny Node backend. Adds a hop.
-- **Option 4** — wait for Moss to ship a pure-JS or WASI build of
-  moss-core. Right answer long-term; blocks today.
-
-### When the blocker clears — the actual deploy
-
-Mirror the diabhey.com OpenNext pattern. The three files web/ needs:
-
-**`web/wrangler.toml`** (worker manifest):
-
-```toml
-name = "mossaic-web"
-main = ".open-next/worker.js"
-compatibility_date = "2024-09-23"
-compatibility_flags = ["nodejs_compat"]
-
-[assets]
-directory = ".open-next/assets"
-binding = "ASSETS"
-```
-
-**`web/open-next.config.ts`** (minimal):
-
-```ts
-import { defineCloudflareConfig } from "@opennextjs/cloudflare/config";
-export default defineCloudflareConfig({});
-```
-
-**`web/package.json` additions:**
-
-```jsonc
-{
-  "scripts": {
-    "pages:build": "opennextjs-cloudflare build",
-    "preview": "pnpm pages:build && wrangler dev",
-    "deploy": "pnpm pages:build && opennextjs-cloudflare deploy"
-  },
-  "devDependencies": {
-    "@opennextjs/cloudflare": "^1.17.1",
-    "wrangler": "^3"
-  }
-}
-```
-
-Then:
+### CLI path (first deploy)
 
 ```bash
 cd web
-pnpm install
-wrangler login
-pnpm deploy
+vercel link              # link the project (prompts for team + name)
+vercel env add MOSS_PROJECT_ID production
+vercel env add MOSS_PROJECT_KEY production
+vercel env add MOSS_INDEX_NAME production
+vercel env add MOSS_VOICE_AGENT_ID production
+vercel --prod
 ```
 
-Secrets go in as Worker secrets, not plaintext vars:
+### GitHub integration path (recommended for ongoing work)
 
-```bash
-wrangler secret put MOSS_PROJECT_ID
-wrangler secret put MOSS_PROJECT_KEY
-wrangler secret put MOSS_INDEX_NAME
-wrangler secret put MOSS_VOICE_AGENT_ID
-wrangler secret put MOSS_QUERY_URL
-```
+1. Import `diabhey/mossaic` on <https://vercel.com/new>.
+2. Set the **root directory** to `web/` — the repo is a monorepo, so
+   Vercel needs to build from inside `web/`, not the repo root.
+3. Framework preset: **Next.js** (auto-detected).
+4. Set these env vars in the Vercel project settings → Environment
+   Variables, scoped to `Production` (and `Preview` if you want
+   preview deployments):
+
+   ```
+   MOSS_PROJECT_ID
+   MOSS_PROJECT_KEY          ← mark as sensitive
+   MOSS_INDEX_NAME
+   MOSS_VOICE_AGENT_ID
+   ```
+
+5. Push to `main` and Vercel auto-builds, runs `next build`, and
+   deploys. `actions.ts` (the Alpha Slider Moss server action) and
+   `/api/connection-details` (the `@moss-tools/voice-server` token
+   mint) deploy as Vercel serverless functions. The native
+   `@moss-dev/moss-core` bindings work out of the box on Vercel's
+   Node runtime — no configuration needed.
+
+No LiveKit, Deepgram, OpenAI, or Cartesia keys — the voice runtime
+lives on the Moss platform and the web tier only mints tokens against
+it via `@moss-tools/voice-server`, which is pure JS.
 
 The included `web/Dockerfile` stays in the tree as a self-hosting
-fallback — useful for Option 2, or for running web/ alongside the
-admin stack on the same droplet during development.
+fallback — useful for running web/ alongside the admin stack on the
+same droplet during development, or for a future pivot to
+Fly/Render/anywhere-with-Node.
+
+### Why not Cloudflare Workers
+
+The global CLAUDE.md defaults point at Cloudflare Workers via
+OpenNext, but for mossaic that path hits a real runtime
+incompatibility — not worth the workaround while Vercel is free:
+
+`web/app/actions.ts` imports `@moss-dev/moss` →
+`@moss-dev/moss-core@0.8.7`, which ships **napi-rs native Node
+addons** (`js-binding.darwin-arm64.node`, `.linux-x64-gnu.node`, etc.)
+with no published WASI variant. Cloudflare Workers is a V8 isolate
+runtime and cannot load `.node` files even with `nodejs_compat` —
+that flag polyfills Node built-ins, not native addons. Importing the
+SDK at all throws at module-load time because moss-core's `index.js`
+unconditionally throws if no binding loads.
+
+`@moss-tools/voice-server` (the token-mint route) is pure JS and
+Worker-safe, so **only the Alpha Slider server action** is blocked.
+A `fetch()`-based rewrite against the Moss cloud HTTP API would
+unblock it, but (a) the public HTTP endpoint URL isn't documented
+yet, (b) the cloud path may not accept the `alpha` parameter the
+slider depends on, and (c) Vercel already handles the native binding
+transparently. Revisit this if Moss ships a WASI or pure-JS build of
+`moss-core`, or if Vercel bandwidth ever becomes a real cost.
 
 ---
 

@@ -57,7 +57,7 @@ in a private Slack workspace.
 | Admin extensions | moss-knowledge, neon-sql, redis-session, rate-limiter, health-reporter, opik, analytics |
 | Database | Neon Postgres (admin analytics + user data) |
 | Session state | Redis (rate limits, sessions, caching) |
-| Deployment | Docker Compose (dev), Cloudflare Workers via OpenNext (web), Moss platform (`moss-agent deploy` for voice-agent), Docker Compose on a VM via argus (admin) |
+| Deployment | Docker Compose (dev), Vercel (web), Moss platform (`moss-agent deploy` for voice-agent), Docker Compose on a VM via argus (admin) |
 
 ## What's built (mossaic repo)
 
@@ -117,7 +117,7 @@ and Slack channel.
 
 - Alpha Slider hybrid search playground component
 - Copy production extensions from mosaic into mossaic/admin
-- Deploy web/ to Cloudflare Workers (OpenNext), voice-agent/ to the Moss platform (`moss-agent deploy`), admin/ to a VM via argus
+- Deploy web/ to Vercel, voice-agent/ to the Moss platform (`moss-agent deploy`), admin/ to a VM via argus
 - Create Slack app and connect the admin surface
 - Seed a demo Moss index with compelling content
 - "Upload your own docs" flow on the landing page

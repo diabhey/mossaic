@@ -96,20 +96,17 @@ See `.env.example` at the repo root for the full list.
 Three surfaces, three targets. See [`docs/deploy.md`](./docs/deploy.md)
 for the full walkthrough — both **with argus** (automated DO droplet
 provisioning for the admin surface) and **without argus** (manual
-`docker compose` on any Linux host), plus the Cloudflare Workers
-(OpenNext) flow for `web/` and the `moss-agent deploy` flow for
-`voice-agent/`.
+`docker compose` on any Linux host), plus the Vercel flow for `web/`
+and the `moss-agent deploy` flow for `voice-agent/`.
 
 Quick orientation:
 
-- **`web/`** → Cloudflare Workers via
-  [`@opennextjs/cloudflare`](https://www.npmjs.com/package/@opennextjs/cloudflare)
-  (mirroring `diabhey.com`'s pattern). **Currently blocked** by a
-  `@moss-dev/moss-core` native-binding issue — `docs/deploy.md` has the
-  full diagnosis and the `fetch()`-based workaround. No
-  LiveKit/Deepgram/OpenAI keys needed; `@moss-tools/voice-server`
-  handles token minting against the Moss platform and is pure JS, so
-  the voice widget half of web/ is Worker-safe today.
+- **`web/`** → Vercel (`vercel --prod` from `web/`, or push to `main`
+  and let the Vercel GitHub integration build + deploy). No
+  LiveKit/Deepgram/OpenAI/Cartesia keys needed —
+  `@moss-tools/voice-server` handles token minting against the Moss
+  platform and `@moss-dev/moss` handles the Alpha Slider's server-side
+  hybrid query.
 - **`voice-agent/`** → Moss platform (`uv run moss-agent deploy`
   from `voice-agent/`). STT/LLM/TTS providers are resolved from the
   Moss platform dashboard, no per-provider keys required.

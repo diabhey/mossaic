@@ -68,7 +68,7 @@ sequenceDiagram
     Browser->>User: Re-ranked list animates in
 ```
 
-**Key insight.** The Moss key never leaves the server. The browser only ever talks to a Next.js server action, which means the same playground runs unchanged on any Next.js-compatible host — Cloudflare Workers (via OpenNext), a Docker container, a plain Node runtime — with standard env-var plumbing, no token broker, no proxy service.
+**Key insight.** The Moss key never leaves the server. The browser only ever talks to a Next.js server action, which means the same playground runs unchanged on Vercel, on a Docker container, or on any Next.js-compatible host with standard env-var plumbing — no token broker, no proxy service.
 
 ---
 
