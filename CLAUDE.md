@@ -17,7 +17,7 @@ Two trust surfaces sharing one Moss index:
 - **Search:** `@moss-dev/moss` (JS SDK) and `moss` (Python SDK) — same Moss project, one key
 - **Admin:** OpenClaw with `moss-knowledge` extension, Slack channel (Socket Mode)
 - **Database:** Neon Postgres (admin only)
-- **Deployment:** Docker Compose for local dev, Vercel for web/, Fly for voice-agent/
+- **Deployment:** Docker Compose for local dev, Cloudflare Workers (via OpenNext) for web/, Moss platform (`moss-agent deploy`) for voice-agent/, Docker Compose on a VM (argus-provisioned) for admin/
 
 ## Conventions
 

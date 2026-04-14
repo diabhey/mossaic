@@ -1,0 +1,41 @@
+flowchart LR
+    subgraph Public["Public surface (read-only)"]
+        Customer(["Customer"])
+        Web["web/<br/>Next.js 16<br/>@moss-tools/voice-server<br/>Alpha Slider"]
+        VA["voice-agent/<br/>MossAgentSession<br/>always-retrieve pipeline"]
+    end
+
+    subgraph MossPlatform["Moss managed platform"]
+        MossIndex[("Moss index<br/>hybrid BM25 + vector<br/>sub-10ms")]
+        MossRuntime["Voice runtime<br/>WebRTC + STT + LLM + TTS<br/>platform-resolved"]
+    end
+
+    subgraph Admin["Admin surface (read+write)"]
+        Employee(["Employee"])
+        Slack["Slack channel<br/>(Socket Mode)"]
+        OC["admin/<br/>OpenClaw gateway<br/>concierge agent"]
+    end
+
+    subgraph External["External services"]
+        Anth["Anthropic<br/>(admin LLM)"]
+        Neon[("Neon Postgres")]
+        Redis[("Redis<br/>sessions + rate limit")]
+    end
+
+    Customer -->|"voice + click"| Web
+    Web -->|"mint token"| MossRuntime
+    Web -->|"WebRTC"| MossRuntime
+    MossRuntime <-->|"audio tracks"| VA
+    Web -->|"server action"| MossIndex
+    VA -->|"query (always)"| MossIndex
+
+    Employee --> Slack
+    Slack <-->|"Socket Mode"| OC
+    OC -->|"moss-knowledge"| MossIndex
+    OC -->|"neon-sql"| Neon
+    OC -->|"sessions"| Redis
+    OC -->|"LLM"| Anth
+
+    classDef moss fill:#0f3d2e,color:#fff,stroke:#2bbc8a,stroke-width:2px
+    class MossIndex moss
+    class MossRuntime moss

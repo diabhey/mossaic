@@ -1,0 +1,3 @@
+creation_rules:
+  - path_regex: \.env.*$
+    age: age16drjvjkph89ttyy6e66az29lpqkpq2xnqp8lr307s7m2eqec3szqay6mge

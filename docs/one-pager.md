@@ -50,23 +50,27 @@ in a private Slack workspace.
 | Surface | Stack |
 |---------|-------|
 | Landing page | Next.js 16, React 19, Tailwind 4 |
-| Voice agent frontend | LiveKit Components React, BarVisualizer, SSE |
-| Voice agent backend | Python, LiveKit Agents, Deepgram STT, OpenAI LLM, Cartesia TTS, Silero VAD |
-| Semantic search | @moss-dev/moss v1.0.0 (JS + Python SDKs, same project) |
-| Admin gateway | OpenClaw, Slack channel (Socket Mode) |
-| Admin extensions | moss-knowledge, neon-sql, redis-session, rate-limiter, health-reporter, opik |
+| Voice agent frontend | `@livekit/components-react`, `@moss-tools/voice-server` (token mint) |
+| Voice agent backend | Python, `moss-voice-agent-manager` (Moss-managed LiveKit runtime — STT/LLM/TTS resolved from the Moss platform) |
+| Semantic search | `@moss-dev/moss` v1.0.0 (JS) / `moss` (Python) — same project, same key |
+| Admin gateway | OpenClaw (`openclaw@2026.4.14`), Slack channel (Socket Mode) |
+| Admin extensions | moss-knowledge, neon-sql, redis-session, rate-limiter, health-reporter, opik, analytics |
 | Database | Neon Postgres (admin analytics + user data) |
 | Session state | Redis (rate limits, sessions, caching) |
-| Deployment | Docker Compose (dev), Vercel (web), Fly (voice-agent) |
+| Deployment | Docker Compose (dev), Cloudflare Workers via OpenNext (web), Moss platform (`moss-agent deploy` for voice-agent), Docker Compose on a VM via argus (admin) |
 
 ## What's built (mossaic repo)
 
-- `web/` — Next.js landing page with LiveKit voice widget, connection
-  hook, chat transcript, API route for token minting
-- `voice-agent/` — Python LiveKit agent with Moss retrieval in the
-  pipeline, function tool for knowledge search
-- `admin/` — OpenClaw config for Slack, concierge agent with SOUL.md,
-  moss-knowledge plugin config
+- `web/` — Next.js landing page with voice widget, chat transcript,
+  Alpha Slider playground, Moss server action, Moss voice token-mint
+  API route via `@moss-tools/voice-server`
+- `voice-agent/` — Python `MossAgentSession` (drop-in for LiveKit
+  `AgentSession`) with always-retrieve Moss pipeline; platform-resolved
+  STT/LLM/TTS; per-turn Moss latency published to the browser over the
+  data channel
+- `admin/` — OpenClaw config for Slack Socket Mode, concierge agent
+  with SOUL.md, full moss-knowledge plugin (7 tools, auto-index hook,
+  always-retrieve hook, TimingTrace observability, 6 CLI subcommands)
 
 ## What's reusable from mosaic repo (~85%)
 
@@ -113,7 +117,7 @@ and Slack channel.
 
 - Alpha Slider hybrid search playground component
 - Copy production extensions from mosaic into mossaic/admin
-- Deploy web/ to Vercel, voice-agent/ to Fly
+- Deploy web/ to Cloudflare Workers (OpenNext), voice-agent/ to the Moss platform (`moss-agent deploy`), admin/ to a VM via argus
 - Create Slack app and connect the admin surface
 - Seed a demo Moss index with compelling content
 - "Upload your own docs" flow on the landing page
@@ -121,16 +125,17 @@ and Slack channel.
 ## Credentials needed to run
 
 ```
-MOSS_PROJECT_ID     — from moss.dev dashboard
-MOSS_PROJECT_KEY    — from moss.dev dashboard
-MOSS_INDEX_NAME     — your choice
-LIVEKIT_API_KEY     — from LiveKit Cloud
-LIVEKIT_API_SECRET  — from LiveKit Cloud
-LIVEKIT_URL         — from LiveKit Cloud
-OPENAI_API_KEY      — for the voice agent LLM
-DEEPGRAM_API_KEY    — for STT
-CARTESIA_API_KEY    — for TTS
-ANTHROPIC_API_KEY   — for admin agent (OpenClaw)
-SLACK_APP_TOKEN     — for admin Slack bot
-SLACK_BOT_TOKEN     — for admin Slack bot
+MOSS_PROJECT_ID              — from moss.dev dashboard
+MOSS_PROJECT_KEY             — from moss.dev dashboard
+MOSS_INDEX_NAME              — your choice
+MOSS_VOICE_AGENT_ID          — from Moss platform voice-agent settings
+ANTHROPIC_API_KEY            — for admin concierge (Claude)
+DATABASE_URL                 — Neon Postgres (admin analytics, read-only role)
+REDIS_URL                    — redis://redis:6379 for compose, override for prod
+SLACK_APP_TOKEN              — xapp-... for Socket Mode (admin only)
+SLACK_BOT_TOKEN              — xoxb-... for the Slack bot (admin only)
+SLACK_KNOWLEDGE_CHANNEL_ID   — allowlisted channel ID for the admin gateway
 ```
+
+Four Moss variables cover the entire public surface (index + voice
+runtime) — no LiveKit, Deepgram, OpenAI, or Cartesia keys needed.
