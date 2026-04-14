@@ -1,5 +1,5 @@
 import { MossVoiceServer } from "@moss-tools/voice-server";
-import { NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 
 export const revalidate = 0;
 
@@ -20,7 +20,24 @@ function getServer() {
   return serverPromise;
 }
 
-export async function POST() {
+// Comma-separated list in ALLOWED_ORIGINS. Empty/unset means "accept any same-site
+// request" — fine for preview deploys and local dev. Production should set it.
+function isOriginAllowed(origin: string | null): boolean {
+  const raw = process.env.ALLOWED_ORIGINS?.trim();
+  if (!raw) return true;
+  if (!origin) return false;
+  return raw.split(",").map((s) => s.trim()).includes(origin);
+}
+
+export async function POST(req: NextRequest) {
+  const origin = req.headers.get("origin");
+  if (!isOriginAllowed(origin)) {
+    return NextResponse.json(
+      { error: "Forbidden: origin not allowed" },
+      { status: 403 },
+    );
+  }
+
   try {
     const server = await getServer();
     const roomName = `mossaic-${crypto.randomUUID().slice(0, 8)}`;

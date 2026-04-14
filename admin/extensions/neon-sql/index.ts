@@ -34,7 +34,8 @@ const neonSqlPlugin = {
       max: api.pluginConfig.poolSize ?? 20,
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 5000,
-      ssl: { rejectUnauthorized: false },
+      // Neon ships valid public certs; cert validation stays on.
+      ssl: true,
     });
 
     const statementTimeout = api.pluginConfig.statementTimeoutMs ?? 2000;
@@ -60,8 +61,32 @@ const neonSqlPlugin = {
         const query = (params.query as string).trim();
         const queryParams = (params.params as string[] | undefined) ?? [];
 
-        // Safety: only allow SELECT / WITH (CTE) statements
-        const normalized = query.toUpperCase().replace(/\s+/g, " ");
+        // Multi-statement queries (`SELECT 1; DELETE ...`) would pass
+        // the SELECT/WITH prefix check and run both statements under
+        // `pg`. Reject any unquoted `;` to kill that vector. We also
+        // strip out quoted strings first so a literal `;` in a value
+        // doesn't false-positive.
+        const stripped = query
+          .replace(/'(?:[^'\\]|\\.)*'/g, "''")
+          .replace(/"(?:[^"\\]|\\.)*"/g, '""');
+        if (stripped.includes(";")) {
+          return {
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify({
+                  error: "Multi-statement queries are not allowed.",
+                }),
+              },
+            ],
+          };
+        }
+
+        // Prefix check: only SELECT / WITH (CTE). Combined with the
+        // no-`;` rule above and the Neon read-only DB role (see
+        // DATABASE_URL comment in .env.example), writes are blocked
+        // at three layers: app check, SQL parser, role privileges.
+        const normalized = stripped.toUpperCase().replace(/\s+/g, " ");
         if (
           !normalized.startsWith("SELECT") &&
           !normalized.startsWith("WITH")
@@ -73,6 +98,27 @@ const neonSqlPlugin = {
                 text: JSON.stringify({
                   error:
                     "Only SELECT queries are allowed. Use neonctl for write operations.",
+                }),
+              },
+            ],
+          };
+        }
+
+        // Writable CTEs: reject any WITH-expression whose body
+        // contains a write verb. pg's `WITH x AS (DELETE FROM foo
+        // RETURNING *) SELECT * FROM x` executes the DELETE even
+        // though the top-level is a SELECT.
+        if (
+          normalized.startsWith("WITH") &&
+          /\b(DELETE|UPDATE|INSERT|DROP|TRUNCATE|ALTER|CREATE)\b/.test(normalized)
+        ) {
+          return {
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify({
+                  error:
+                    "Writable CTEs are not allowed. Remove DELETE/UPDATE/INSERT/DROP/TRUNCATE/ALTER/CREATE from the query.",
                 }),
               },
             ],

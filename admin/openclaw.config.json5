@@ -133,7 +133,13 @@
           modelId: "moss-minilm",
           searchMode: "default",
           alwaysRetrieve: false,
-          autoIndex: true,
+          // autoIndex is OFF for launch — the hook fires on every
+          // web_fetch/read_pdf result and would SSRF into cloud
+          // metadata if an attacker asked the bot to fetch
+          // http://169.254.169.254/... . Re-enable after landing a
+          // URL allowlist in moss-knowledge/index.ts (reject private
+          // IPs, link-local, metadata hostnames, file://, data://).
+          autoIndex: false,
           autoLoadIndex: true,
           scoreThreshold: 0.3,
           adaptiveThreshold: true,
@@ -145,7 +151,7 @@
       "neon-sql": {
         enabled: true,
         config: {
-          connectionString: "${NEON_DATABASE_URL}",
+          connectionString: "${DATABASE_URL}",
         },
       },
       "redis-session-adapter": {
@@ -166,7 +172,7 @@
       "analytics": {
         enabled: true,
         config: {
-          neonDatabaseUrl: "${NEON_DATABASE_URL}",
+          neonDatabaseUrl: "${DATABASE_URL}",
         },
       },
       "health-reporter": {

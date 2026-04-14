@@ -5,11 +5,9 @@
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build",
-    "start": "next start",
-    "lint": "next lint"
+    "start": "next start"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.39.0",
     "@livekit/components-react": "^2.9.15",
     "@livekit/components-styles": "^1.1.7",
     "@moss-dev/moss": "^1.0.0",
