@@ -199,23 +199,33 @@ sops decrypt --input-type dotenv --output-type dotenv .env.enc > .env
 chmod 600 .env
 echo "##STEP:secrets_decrypted##"
 
-# ─── 6. Boot the admin surface ───────────────────────────────────────
-echo "[6/6] Starting admin services (docker compose)..."
+# ─── 6. Boot admin + voice-agent + redis ────────────────────────────
+# admin       = OpenClaw gateway on Slack Socket Mode.
+# voice-agent = Python worker holding a long-lived WebSocket to the
+#               Moss voice runtime. `moss-voice-agent-manager@1.0.0b14`
+#               ships no `moss-agent` console_script — the deploy path
+#               is just "run `python agent.py start` somewhere the
+#               process stays up and can reach the Moss platform",
+#               which is what the Dockerfile CMD does.
+# redis       = session adapter + rate limiter backend for admin.
+echo "[6/6] Starting admin + voice-agent services (docker compose)..."
 
 docker compose pull redis || true
-docker compose build admin
-docker compose up -d admin redis
+docker compose build admin voice-agent
+docker compose up -d admin redis voice-agent
 
 echo ""
 echo "##STEP:services_started##"
 echo "=============================="
-echo " mossaic admin is running!"
+echo " mossaic admin + voice-agent running"
 echo "=============================="
 echo ""
-docker compose ps admin redis
+docker compose ps admin redis voice-agent
 echo ""
-echo "  Logs:   docker compose logs -f admin"
-echo "  Verify: post '@Mossaic status' in your Slack knowledge channel"
+echo "  Admin logs:        docker compose logs -f admin"
+echo "  Voice-agent logs:  docker compose logs -f voice-agent"
+echo "  Verify admin:      post '@Mossaic status' in your Slack knowledge channel"
+echo "  Verify voice:      visit the web Vercel URL and click Start Conversation"
 echo ""
 echo "To update later:"
 echo "  cd ${REPO_DIR} && git pull && ./scripts/bootstrap.sh --age-key ${AGE_KEY_FILE} --client ${CLIENT}"

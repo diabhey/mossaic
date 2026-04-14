@@ -83,59 +83,57 @@ Fly/Render/anywhere-with-Node.
 
 ### Why not Cloudflare Workers
 
-The global CLAUDE.md defaults point at Cloudflare Workers via
-OpenNext, but for mossaic that path hits a real runtime
-incompatibility — not worth the workaround while Vercel is free:
-
-`web/app/actions.ts` imports `@moss-dev/moss` →
-`@moss-dev/moss-core@0.8.7`, which ships **napi-rs native Node
-addons** (`js-binding.darwin-arm64.node`, `.linux-x64-gnu.node`, etc.)
-with no published WASI variant. Cloudflare Workers is a V8 isolate
-runtime and cannot load `.node` files even with `nodejs_compat` —
-that flag polyfills Node built-ins, not native addons. Importing the
-SDK at all throws at module-load time because moss-core's `index.js`
-unconditionally throws if no binding loads.
-
-`@moss-tools/voice-server` (the token-mint route) is pure JS and
-Worker-safe, so **only the Alpha Slider server action** is blocked.
-A `fetch()`-based rewrite against the Moss cloud HTTP API would
-unblock it, but (a) the public HTTP endpoint URL isn't documented
-yet, (b) the cloud path may not accept the `alpha` parameter the
-slider depends on, and (c) Vercel already handles the native binding
-transparently. Revisit this if Moss ships a WASI or pure-JS build of
-`moss-core`, or if Vercel bandwidth ever becomes a real cost.
+Cloudflare Workers (via `@opennextjs/cloudflare`) was the original
+plan but was deferred: `@moss-dev/moss-core@0.8.7` ships napi-rs
+native Node addons (`.node` files) with no published WASI variant,
+and CF Workers' V8 isolate runtime cannot load them — even with
+`nodejs_compat`. Vercel's Node runtime handles the bindings
+transparently and is free for the showcase's traffic level. Revisit
+if Moss ships a WASI/pure-JS build of `moss-core`.
 
 ---
 
-## Voice agent — Moss platform
+## Voice agent — long-lived worker (Docker on the admin droplet)
 
-The voice agent is a `MossAgentSession` worker. It registers with the
-Moss platform at boot and picks up jobs as rooms are created. Deploy
-is a one-liner via the `moss-agent` CLI that ships with the
-`moss-voice-agent-manager` package:
+The voice agent is a `MossAgentSession`-hosted Python worker. It's
+**not** deployed via a managed `moss-agent deploy` CLI — that command
+doesn't exist in `moss-voice-agent-manager@1.0.0b14`. The package
+ships zero console_scripts; deploy means "run `python agent.py start`
+somewhere it can hold a long-lived WebSocket to the Moss platform."
+
+The first-class path is to run it as a Docker service on the same
+droplet argus provisions for the admin surface. The root
+`docker-compose.yml` already defines a `voice-agent` service pointing
+at `voice-agent/Dockerfile`, and `scripts/bootstrap.sh` brings it up
+alongside `admin` and `redis` in a single
+`docker compose up -d admin redis voice-agent` call. So if you
+followed the argus flow in the next section, the voice-agent is
+already running — no separate step.
+
+### Local dev / smoke test
 
 ```bash
 cd voice-agent
-uv sync                  # first time: resolve deps
-uv run moss-agent deploy
+cp .env.example .env.local
+$EDITOR .env.local    # fill MOSS_PROJECT_ID / _KEY / _INDEX_NAME / _VOICE_AGENT_ID
+uv sync
+uv run python agent.py dev
 ```
 
-Stream logs:
+`agent.py dev` runs the worker in foreground mode with hot reload.
+`agent.py start` runs it in prod mode (and is the Dockerfile CMD).
+Both subcommands come from the underlying `livekit-agents` CLI that
+`moss-voice-agent-manager` re-exports.
 
-```bash
-uv run moss-agent logs
-uv run moss-agent logs --log-type build
-```
+### Alternate hosts
 
-Inspect transcripts:
-
-```bash
-uv run moss-agent transcripts list --period 3d
-uv run moss-agent transcripts download --session-id <id>
-```
-
-The `voice-agent/Dockerfile` is, again, a self-hosting fallback. The
-first-class path is the Moss-managed runtime.
+You can run the voice-agent anywhere Docker + outbound network to
+the Moss platform works — Fly.io, any VM, a second droplet, a
+Kubernetes cluster. Same container, same env vars, same behavior.
+The reason it ships on the argus droplet by default is operational
+simplicity: one droplet, one deploy command, one log stream per
+service. Scale out later by splitting the compose services onto
+dedicated hosts when actual load justifies it.
 
 ---
 

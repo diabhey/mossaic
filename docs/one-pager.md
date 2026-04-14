@@ -72,37 +72,6 @@ in a private Slack workspace.
   with SOUL.md, full moss-knowledge plugin (7 tools, auto-index hook,
   always-retrieve hook, TimingTrace observability, 6 CLI subcommands)
 
-## What's reusable from mosaic repo (~85%)
-
-The original mosaic repo has production-grade backend infrastructure
-built for running OpenClaw + Moss at scale. Almost all of it transfers
-directly to mossaic:
-
-- **extensions/moss-knowledge/** — OpenClaw plugin with 7 Moss tools,
-  auto-indexing, chunking, timing instrumentation. Copy as-is.
-- **extensions/redis-session-adapter/** — Distributed sessions via
-  Redis + Redlock. Copy as-is.
-- **extensions/rate-limiter/** — Per-user rate limiting via Redis
-  atomic counters. Copy as-is.
-- **extensions/health-reporter/** — Gateway heartbeat + health
-  aggregation. Copy as-is.
-- **extensions/neon-sql/** — Read-only Neon Postgres queries. Copy,
-  adapt schema.
-- **extensions/opik-openclaw/** — Distributed tracing. Copy as-is.
-- **services/sandbox-runtime/** — Docker socket proxy with security
-  policy enforcement. Copy, adapt network names.
-- **deploy/** — bootstrap.sh (VM provisioner), docker-compose.yml
-  (gateway + Redis), openclaw.json (config template). Adapt for Slack
-  instead of Telegram.
-- **scripts/setup-dev.sh** — Dev environment bootstrap. Adapt paths.
-- **moss-dev/** — Benchmarking CLI for Moss SDK evaluation. Copy as-is.
-- **agents/concierge/** — Workspace structure (SOUL.md, IDENTITY.md,
-  knowledge/). Adapt content for Mossaic domain.
-
-**Not reusable (~15%):** Telegram webhook-router, Telegram-specific
-analytics plugin, Telegram channel config. Replaced by web frontend
-and Slack channel.
-
 ## Developer experience for someone trying Moss
 
 1. Land on mossaic website
@@ -113,14 +82,12 @@ and Slack channel.
 5. Think "I want this for my product"
 6. Clone the mossaic repo, fill in 5 env vars, `pnpm dev`
 
-## What's next
+## Roadmap
 
-- Alpha Slider hybrid search playground component
-- Copy production extensions from mosaic into mossaic/admin
-- Deploy web/ to Vercel, voice-agent/ to the Moss platform (`moss-agent deploy`), admin/ to a VM via argus
-- Create Slack app and connect the admin surface
-- Seed a demo Moss index with compelling content
-- "Upload your own docs" flow on the landing page
+- **Ship it** — follow [`RUNBOOK.md`](./RUNBOOK.md), target April 15
+- **"Upload your own docs" flow** — let visitors drop a PDF and re-seed the index from the landing page
+- **Custom LLM** — wire `ADMIN_LLM_MODEL` through to a local Ollama endpoint for private deployments
+- **Hosted playground** — click-to-fork on the landing page, pre-populated with the user's Moss project ID
 
 ## Credentials needed to run
 
