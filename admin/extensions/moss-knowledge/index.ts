@@ -10,7 +10,7 @@
 
 import type { DocumentInfo, MossClient as MossClientType, SearchResult as SearchResult_2 } from "@moss-dev/moss";
 import { Type } from "@sinclair/typebox";
-import type { OpenClawPluginApi } from "openclaw/plugin-sdk/moss-knowledge";
+import type { OpenClawPluginApi } from "openclaw/plugin-sdk";
 import { performance } from "node:perf_hooks";
 import { chunkText, contentHash } from "./chunker.js";
 import { mossConfigSchema } from "./config.js";
@@ -969,9 +969,6 @@ const mossKnowledgePlugin = {
                 api.logger.info(
                   `moss-knowledge: index build ${progress.status} ${progress.progress}%${progress.currentPhase ? ` (${progress.currentPhase})` : ""}`,
                 );
-                if (progress.progress % 25 === 0 || progress.status === "completed" || progress.status === "failed") {
-                  notifyIndexProgress(progress.status, progress.progress, progress.currentPhase);
-                }
               },
             }),
           );
@@ -1021,22 +1018,6 @@ function extractSourceUrl(params: Record<string, unknown>): string | undefined {
   if (typeof params.url === "string") return params.url;
   if (typeof params.sourceUrl === "string") return params.sourceUrl;
   return undefined;
-}
-
-async function notifyIndexProgress(status: string, progress: number, phase?: string): Promise<void> {
-  const botToken = process.env.TELEGRAM_BOT_TOKEN;
-  const adminIds = (process.env.ADMIN_TELEGRAM_IDS ?? "").split(",").filter(Boolean);
-  if (!botToken || adminIds.length === 0) return;
-  const text = `\u{1F4DA} Moss indexing: ${status} ${progress}%${phase ? ` (${phase})` : ""}`;
-  for (const id of adminIds) {
-    try {
-      await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chat_id: id.trim(), text }),
-      });
-    } catch { /* non-fatal */ }
-  }
 }
 
 export default mossKnowledgePlugin;

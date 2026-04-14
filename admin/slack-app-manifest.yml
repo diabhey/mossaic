@@ -1,0 +1,44 @@
+# Mossaic Admin — Slack app manifest
+# Paste this at https://api.slack.com/apps → Create New App → From a manifest
+# See docs/slack-setup.md for the full walkthrough.
+
+display_information:
+  name: Mossaic Admin
+  description: Moss knowledge-operations agent for moss.dev
+  background_color: "#0f3d2e"
+  long_description: >
+    Mossaic Admin is the OpenClaw concierge agent for the Mossaic voice
+    reference app. Employees talk to it in Slack to index documents
+    into the shared Moss knowledge base, preview what the public voice
+    agent will hear, and inspect index health and usage analytics.
+    Backed by Anthropic Claude and the @moss-dev/moss SDK. Runs in
+    Socket Mode so it needs no inbound network port.
+
+features:
+  bot_user:
+    display_name: Mossaic
+    always_online: true
+
+oauth_config:
+  scopes:
+    bot:
+      - app_mentions:read
+      - channels:history
+      - chat:write
+      - groups:history
+      - im:history
+      - im:write
+      - users:read
+
+settings:
+  event_subscriptions:
+    bot_events:
+      - app_mention
+      - message.channels
+      - message.groups
+      - message.im
+  interactivity:
+    is_enabled: true
+  org_deploy_enabled: false
+  socket_mode_enabled: true
+  token_rotation_enabled: false

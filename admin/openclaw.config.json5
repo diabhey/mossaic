@@ -1,6 +1,15 @@
 {
   // Mossaic Admin — OpenClaw gateway on Slack
-  // Employees use this to manage the Moss knowledge base
+  // Employees use this to manage the Moss index that powers the public voice agent
+
+  acp: {
+    enabled: true,
+    defaultAgent: "concierge",
+    maxConcurrentSessions: 50,
+    runtime: {
+      ttlMinutes: 5,
+    },
+  },
 
   channels: {
     slack: {
@@ -9,14 +18,18 @@
       appToken: "${SLACK_APP_TOKEN}",
       botToken: "${SLACK_BOT_TOKEN}",
 
-      // Only approved workspace members can interact
+      // Workspace members can DM the bot directly.
       dmPolicy: "open",
 
-      // Channel allowlist — add your workspace channel IDs
+      // Channel allowlist — the gateway only answers in channels listed here.
+      // Drop the real #knowledge-mgmt channel ID into SLACK_KNOWLEDGE_CHANNEL_ID
+      // in .env so the same config is reusable across workspaces.
       groupPolicy: "allowlist",
       channels: {
-        // #knowledge-mgmt channel
-        // "C0123456789": {}
+        "${SLACK_KNOWLEDGE_CHANNEL_ID}": {
+          // name is informational; the gateway keys off the channel ID above.
+          name: "knowledge-mgmt",
+        },
       },
 
       capabilities: {
@@ -27,7 +40,21 @@
 
   agents: {
     defaults: {
-      model: "anthropic:claude-sonnet-4-20250514",
+      // Provider-pluggable. Set ADMIN_LLM_MODEL in .env to any
+      // OpenClaw-supported provider prefix, e.g.:
+      //   anthropic:claude-sonnet-4-20250514
+      //   openai:gpt-4o
+      //   google:gemini-2.5-flash
+      //   groq:llama-3.1-70b-versatile
+      //   ollama:llama3.1:70b   (point OLLAMA_BASE_URL at your host)
+      // Whichever you pick, set the matching API key env var.
+      model: {
+        primary: "${ADMIN_LLM_MODEL}",
+      },
+      compaction: {
+        mode: "safeguard",
+      },
+      maxConcurrent: 4,
     },
     list: [
       {
@@ -36,6 +63,9 @@
         name: "Mossaic Admin",
         workspace: "./agents/concierge",
         skills: ["moss-knowledge"],
+        identity: {
+          name: "Mossaic Admin",
+        },
         tools: {
           allow: [
             "moss_query",
@@ -44,27 +74,116 @@
             "moss_get_docs",
             "moss_get_index",
             "moss_job_status",
-            "moss_add_docs",
+            "moss_delete",
             "neon_sql",
             "web_fetch",
             "read_pdf",
           ],
+          deny: ["exec", "browser", "canvas"],
+        },
+        runtime: {
+          type: "embedded",
         },
       },
     ],
   },
 
+  tools: {
+    profile: "full",
+  },
+
+  messages: {
+    ackReactionScope: "group-mentions",
+  },
+
+  session: {
+    dmScope: "per-channel-peer",
+  },
+
   plugins: {
-    "moss-knowledge": {
-      projectId: "${MOSS_PROJECT_ID}",
-      projectKey: "${MOSS_PROJECT_KEY}",
-      indexName: "${MOSS_INDEX_NAME}",
-      modelId: "moss-minilm",
-      searchMode: "default",
-      alwaysRetrieve: false,
-      autoIndex: true,
-      chunkSize: 400,
-      chunkOverlap: 0.1,
+    // Note: slack is a channel adapter (configured in the `channels` block
+    // above), not a plugin. Only real extension packages belong here.
+    allow: [
+      "moss-knowledge",
+      "neon-sql",
+      "redis-session-adapter",
+      "rate-limiter",
+      "analytics",
+      "health-reporter",
+      "opik-openclaw",
+    ],
+    load: {
+      paths: [
+        "./extensions/moss-knowledge",
+        "./extensions/neon-sql",
+        "./extensions/redis-session-adapter",
+        "./extensions/rate-limiter",
+        "./extensions/analytics",
+        "./extensions/health-reporter",
+        "./extensions/opik-openclaw",
+      ],
+    },
+    entries: {
+      "moss-knowledge": {
+        enabled: true,
+        config: {
+          projectId: "${MOSS_PROJECT_ID}",
+          projectKey: "${MOSS_PROJECT_KEY}",
+          indexName: "${MOSS_INDEX_NAME}",
+          modelId: "moss-minilm",
+          searchMode: "default",
+          alwaysRetrieve: false,
+          autoIndex: true,
+          autoLoadIndex: true,
+          scoreThreshold: 0.3,
+          adaptiveThreshold: true,
+          chunkSize: 400,
+          chunkOverlap: 0.1,
+          cachePath: "./.moss-cache",
+        },
+      },
+      "neon-sql": {
+        enabled: true,
+        config: {
+          connectionString: "${NEON_DATABASE_URL}",
+        },
+      },
+      "redis-session-adapter": {
+        enabled: true,
+        config: {
+          redisUrl: "${REDIS_URL}",
+          lockTtlMs: 30000,
+          sessionTtlDays: 7,
+        },
+      },
+      "rate-limiter": {
+        enabled: true,
+        config: {
+          redisUrl: "${REDIS_URL}",
+          maxRequestsPerMinute: 30,
+        },
+      },
+      "analytics": {
+        enabled: true,
+        config: {
+          neonDatabaseUrl: "${NEON_DATABASE_URL}",
+        },
+      },
+      "health-reporter": {
+        enabled: true,
+        config: {
+          redisUrl: "${REDIS_URL}",
+          heartbeatIntervalMs: 15000,
+        },
+      },
+      "opik-openclaw": {
+        enabled: true,
+        config: {
+          apiKey: "${OPIK_API_KEY}",
+          baseUrl: "${OPIK_BASE_URL}",
+          projectName: "mossaic",
+        },
+      },
     },
   },
 }
