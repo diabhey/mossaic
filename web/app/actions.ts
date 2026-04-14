@@ -29,34 +29,42 @@ export interface SearchResult {
   id: string;
   text: string;
   score: number;
-  metadata?: Record<string, unknown>;
+  metadata?: Record<string, string>;
+}
+
+export interface SearchResponse {
+  results: SearchResult[];
+  timeTakenInMs?: number;
 }
 
 /**
- * Query Moss with a given search string and alpha (hybrid weight).
  * alpha=0 is pure BM25 keyword, alpha=1 is pure semantic vector.
  * Called from the browser via Server Action — keys never leave the server.
  */
 export async function searchMoss(
   query: string,
   options?: { topK?: number; alpha?: number }
-): Promise<SearchResult[]> {
+): Promise<SearchResponse> {
+  const trimmed = query.trim();
+  if (!trimmed) return { results: [] };
+
   const indexName = process.env.MOSS_INDEX_NAME;
   if (!indexName) throw new Error("MOSS_INDEX_NAME must be set");
 
   await ensureIndexLoaded();
 
-  const results = await getClient().query(indexName, query, {
+  const res = await getClient().query(indexName, trimmed, {
     topK: options?.topK ?? 10,
     alpha: options?.alpha ?? 0.5,
   });
 
-  if (!results?.data) return [];
-
-  return results.data.map((r: any, i: number) => ({
-    id: r.id ?? `result-${i}`,
-    text: r.content ?? r.text ?? "",
-    score: r.score ?? 0,
-    metadata: r.metadata ?? {},
-  }));
+  return {
+    results: res.docs.map((d) => ({
+      id: d.id,
+      text: d.text,
+      score: d.score,
+      metadata: d.metadata,
+    })),
+    timeTakenInMs: res.timeTakenInMs,
+  };
 }

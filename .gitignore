@@ -9,3 +9,6 @@ __pycache__/
 dist/
 .DS_Store
 *.log
+*.tsbuildinfo
+.claude-logs/
+**/.claude-logs/

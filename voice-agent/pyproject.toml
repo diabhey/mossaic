@@ -1,18 +1,13 @@
 [project]
 name = "mossaic-voice-agent"
 version = "0.1.0"
-description = "LiveKit voice agent with automatic Moss semantic retrieval"
+description = "Moss-managed voice agent with automatic Moss semantic retrieval"
 requires-python = ">=3.12"
 dependencies = [
-    "livekit-agents>=1.2.0",
-    "livekit-plugins-openai>=1.0.0",
-    "livekit-plugins-deepgram>=1.0.0",
-    "livekit-plugins-silero>=1.0.0",
-    "livekit-plugins-turn-detector>=1.0.0",
+    "moss-voice-agent-manager[all-providers]>=1.0.0b14",
     "moss>=1.0.0",
     "python-dotenv>=1.0.0",
 ]
 
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.backends"
+[tool.uv]
+package = false

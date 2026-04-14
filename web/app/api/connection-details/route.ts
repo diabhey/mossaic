@@ -1,48 +1,45 @@
-import {
-  AccessToken,
-  AccessTokenOptions,
-  VideoGrant,
-} from "livekit-server-sdk";
-import { NextRequest, NextResponse } from "next/server";
+import { MossVoiceServer } from "@moss-tools/voice-server";
+import { NextResponse } from "next/server";
 
-// Mint a LiveKit token and return connection details for the voice agent
-export async function POST(req: NextRequest) {
-  const { roomName, participantName } = await req.json();
+export const revalidate = 0;
 
-  const apiKey = process.env.LIVEKIT_API_KEY;
-  const apiSecret = process.env.LIVEKIT_API_SECRET;
-  const livekitUrl = process.env.LIVEKIT_URL;
+let serverPromise: ReturnType<typeof MossVoiceServer.create> | null = null;
 
-  if (!apiKey || !apiSecret || !livekitUrl) {
-    return NextResponse.json(
-      { error: "LiveKit credentials not configured" },
-      { status: 500 }
-    );
+function getServer() {
+  if (!serverPromise) {
+    const projectId = process.env.MOSS_PROJECT_ID;
+    const projectKey = process.env.MOSS_PROJECT_KEY;
+    const voiceAgentId = process.env.MOSS_VOICE_AGENT_ID;
+    if (!projectId || !projectKey || !voiceAgentId) {
+      throw new Error(
+        "Moss credentials missing. Set MOSS_PROJECT_ID, MOSS_PROJECT_KEY, MOSS_VOICE_AGENT_ID.",
+      );
+    }
+    serverPromise = MossVoiceServer.create({ projectId, projectKey, voiceAgentId });
   }
+  return serverPromise;
+}
 
-  const room = roomName || `mossaic-${crypto.randomUUID().slice(0, 8)}`;
-  const participant = participantName || `user-${crypto.randomUUID().slice(0, 8)}`;
+export async function POST() {
+  try {
+    const server = await getServer();
+    const roomName = `mossaic-${crypto.randomUUID().slice(0, 8)}`;
+    const participantName = `visitor-${crypto.randomUUID().slice(0, 8)}`;
 
-  const tokenOptions: AccessTokenOptions = {
-    identity: participant,
-    name: participant,
-  };
+    const token = await server.createParticipantToken(
+      { identity: participantName, name: participantName },
+      roomName,
+      server.getAgentName(),
+    );
 
-  const grant: VideoGrant = {
-    room,
-    roomJoin: true,
-    canPublish: true,
-    canPublishData: true,
-    canSubscribe: true,
-  };
-
-  const token = new AccessToken(apiKey, apiSecret, tokenOptions);
-  token.addGrant(grant);
-
-  return NextResponse.json({
-    token: await token.toJwt(),
-    wsUrl: livekitUrl,
-    roomName: room,
-    participantName: participant,
-  });
+    return NextResponse.json({
+      token,
+      wsUrl: server.getServerUrl(),
+      roomName,
+      participantName,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Failed to mint token";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
 }

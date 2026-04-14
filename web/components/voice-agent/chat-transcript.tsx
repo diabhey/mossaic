@@ -1,7 +1,11 @@
 "use client";
 
-import { useVoiceAssistant } from "@livekit/components-react";
-import { useEffect, useRef } from "react";
+import {
+  useLocalParticipant,
+  useTranscriptions,
+  useVoiceAssistant,
+} from "@livekit/components-react";
+import { useEffect, useMemo, useRef } from "react";
 
 interface TranscriptEntry {
   id: string;
@@ -11,34 +15,43 @@ interface TranscriptEntry {
 }
 
 export function ChatTranscript() {
-  const { agentTranscriptions, userTranscriptions } = useVoiceAssistant();
+  const { agentTranscriptions, agent } = useVoiceAssistant();
+  const { localParticipant } = useLocalParticipant();
+  const allStreams = useTranscriptions();
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  const entries: TranscriptEntry[] = [];
+  const entries = useMemo<TranscriptEntry[]>(() => {
+    const out: TranscriptEntry[] = [];
 
-  if (userTranscriptions) {
-    for (const t of userTranscriptions) {
-      entries.push({
-        id: `user-${t.id ?? entries.length}`,
-        role: "user",
-        text: t.text ?? "",
-        timestamp: t.firstReceivedTime ?? Date.now(),
-      });
-    }
-  }
-
-  if (agentTranscriptions) {
-    for (const t of agentTranscriptions) {
-      entries.push({
-        id: `agent-${t.id ?? entries.length}`,
+    for (const seg of agentTranscriptions ?? []) {
+      const text = seg.text?.trim();
+      if (!text) continue;
+      out.push({
+        id: `agent-${seg.id}`,
         role: "agent",
-        text: t.text ?? "",
-        timestamp: t.firstReceivedTime ?? Date.now(),
+        text,
+        timestamp: seg.firstReceivedTime ?? Date.now(),
       });
     }
-  }
 
-  entries.sort((a, b) => a.timestamp - b.timestamp);
+    const userId = localParticipant?.identity;
+    const agentId = agent?.identity;
+    for (const stream of allStreams ?? []) {
+      const identity = stream.participantInfo.identity;
+      if (!identity || identity === agentId) continue;
+      if (userId && identity !== userId) continue;
+      const text = stream.text?.trim();
+      if (!text) continue;
+      out.push({
+        id: `user-${stream.streamInfo.id}`,
+        role: "user",
+        text,
+        timestamp: stream.streamInfo.timestamp || Date.now(),
+      });
+    }
+
+    return out.sort((a, b) => a.timestamp - b.timestamp);
+  }, [agentTranscriptions, allStreams, localParticipant, agent]);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -53,7 +66,7 @@ export function ChatTranscript() {
   return (
     <div
       ref={scrollRef}
-      className="mt-4 max-h-64 w-full overflow-y-auto rounded-xl border border-neutral-800 bg-neutral-950 p-4"
+      className="mt-4 max-h-64 w-full overflow-y-auto rounded-xl border border-neutral-800 bg-neutral-950/60 p-4"
     >
       <div className="flex flex-col gap-3">
         {entries.map((entry) => (
@@ -63,14 +76,14 @@ export function ChatTranscript() {
               entry.role === "user" ? "items-end" : "items-start"
             }`}
           >
-            <span className="text-xs text-neutral-600">
+            <span className="text-[10px] uppercase tracking-widest text-neutral-600">
               {entry.role === "user" ? "You" : "Mossaic"}
             </span>
             <div
-              className={`max-w-[80%] rounded-lg px-3 py-2 text-sm ${
+              className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
                 entry.role === "user"
-                  ? "bg-emerald-900/50 text-emerald-100"
-                  : "bg-neutral-800 text-neutral-200"
+                  ? "rounded-br-sm bg-emerald-500/10 text-emerald-50 ring-1 ring-emerald-500/30"
+                  : "rounded-bl-sm bg-neutral-800/70 text-neutral-100 ring-1 ring-neutral-700/50"
               }`}
             >
               {entry.text}
