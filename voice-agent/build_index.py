@@ -15,7 +15,7 @@ import os
 from dotenv import load_dotenv
 from moss import DocumentInfo, MossClient
 
-load_dotenv(".env.local")
+load_dotenv(".env")
 
 
 DOCS: list[DocumentInfo] = [

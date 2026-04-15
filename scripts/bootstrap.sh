@@ -199,33 +199,31 @@ sops decrypt --input-type dotenv --output-type dotenv .env.enc > .env
 chmod 600 .env
 echo "##STEP:secrets_decrypted##"
 
-# ─── 6. Boot admin + voice-agent + redis ────────────────────────────
-# admin       = OpenClaw gateway on Slack Socket Mode.
-# voice-agent = Python worker holding a long-lived WebSocket to the
-#               Moss voice runtime. `moss-voice-agent-manager@1.0.0b14`
-#               ships no `moss-agent` console_script — the deploy path
-#               is just "run `python agent.py start` somewhere the
-#               process stays up and can reach the Moss platform",
-#               which is what the Dockerfile CMD does.
-# redis       = session adapter + rate limiter backend for admin.
-echo "[6/6] Starting admin + voice-agent services (docker compose)..."
+# ─── 6. Boot admin + redis ──────────────────────────────────────────
+# admin = OpenClaw gateway on Slack Socket Mode.
+# redis = session adapter + rate limiter backend for admin.
+#
+# The voice-agent surface is NOT on this droplet — it ships to Moss-
+# managed infra via `moss-agent deploy` from the voice-agent/ directory
+# (see docs/RUNBOOK.md Step 4). This script only provisions admin.
+echo "[6/6] Starting admin service (docker compose)..."
 
 docker compose pull redis || true
-docker compose build admin voice-agent
-docker compose up -d admin redis voice-agent
+docker compose build admin
+docker compose up -d admin redis
 
 echo ""
 echo "##STEP:services_started##"
 echo "=============================="
-echo " mossaic admin + voice-agent running"
+echo " mossaic admin running"
 echo "=============================="
 echo ""
-docker compose ps admin redis voice-agent
+docker compose ps admin redis
 echo ""
-echo "  Admin logs:        docker compose logs -f admin"
-echo "  Voice-agent logs:  docker compose logs -f voice-agent"
-echo "  Verify admin:      post '@Mossaic status' in your Slack knowledge channel"
-echo "  Verify voice:      visit the web Vercel URL and click Start Conversation"
+echo "  Admin logs:   docker compose logs -f admin"
+echo "  Verify admin: post '@Mossaic status' in your Slack knowledge channel"
+echo "  Verify voice: visit the web Vercel URL and click Start Conversation"
+echo "                (voice-agent runs on Moss-managed infra — check with 'moss-agent logs')"
 echo ""
 echo "To update later:"
 echo "  cd ${REPO_DIR} && git pull && ./scripts/bootstrap.sh --age-key ${AGE_KEY_FILE} --client ${CLIENT}"

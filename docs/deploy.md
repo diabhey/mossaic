@@ -8,7 +8,7 @@ flow.
 | Surface | Deploy target | Path |
 |---|---|---|
 | `web/` | Vercel | [§ Web](#web--vercel) |
-| `voice-agent/` | Moss platform | [§ Voice agent](#voice-agent--moss-platform) |
+| `voice-agent/` | Moss platform | [§ Voice agent](#voice-agent--moss-managed-deploy) |
 | `admin/` | Your own VM (argus-driven or manual) | [§ Admin](#admin--with-argus) / [§ manual](#admin--without-argus) |
 
 ---
@@ -93,47 +93,109 @@ if Moss ships a WASI/pure-JS build of `moss-core`.
 
 ---
 
-## Voice agent — long-lived worker (Docker on the admin droplet)
+## Voice agent — Moss-managed deploy
 
-The voice agent is a `MossAgentSession`-hosted Python worker. It's
-**not** deployed via a managed `moss-agent deploy` CLI — that command
-doesn't exist in `moss-voice-agent-manager@1.0.0b14`. The package
-ships zero console_scripts; deploy means "run `python agent.py start`
-somewhere it can hold a long-lived WebSocket to the Moss platform."
+The voice agent is a `MossAgentSession`-hosted Python worker. It ships
+to Moss-managed infrastructure via the `moss-agent` CLI, which lives
+in a **separate** package from `moss-voice-agent-manager`
+(`moss-agent-cli`) — `uv sync` inside `voice-agent/` won't give you a
+`moss-agent` binary, so install it as a user-level tool.
 
-The first-class path is to run it as a Docker service on the same
-droplet argus provisions for the admin surface. The root
-`docker-compose.yml` already defines a `voice-agent` service pointing
-at `voice-agent/Dockerfile`, and `scripts/bootstrap.sh` brings it up
-alongside `admin` and `redis` in a single
-`docker compose up -d admin redis voice-agent` call. So if you
-followed the argus flow in the next section, the voice-agent is
-already running — no separate step.
+At runtime the worker holds a long-lived WebSocket out to the Moss
+voice runtime (`MossConfig.from_platform()` → `platform_ws_url`), and
+the browser widget meets it inside a LiveKit room hosted by Moss. No
+inbound ports, no droplet, no container you have to host. The web
+tier on Vercel mints the LiveKit access token; Moss runs the worker.
 
-### Local dev / smoke test
+### Deploy
 
 ```bash
 cd voice-agent
-cp .env.example .env.local
-$EDITOR .env.local    # fill MOSS_PROJECT_ID / _KEY / _INDEX_NAME / _VOICE_AGENT_ID
+
+# 1. Populate .env with the four Moss values. This is the same file
+#    `agent.py` and `build_index.py` load via python-dotenv.
+cp .env.example .env
+$EDITOR .env
+# MOSS_PROJECT_ID, MOSS_PROJECT_KEY, MOSS_INDEX_NAME, MOSS_VOICE_AGENT_ID
+
+# 2. Install the CLI. `moss-agent-cli` is a separate dist from
+#    `moss-voice-agent-manager` — this is the gotcha.
+uv tool install moss-agent-cli
+
+# 3. Make sure requirements.txt is current — this is what moss-agent
+#    deploy feeds to its build step. It's committed in the repo and
+#    regenerated from uv.lock.
+uv export --format requirements-txt --no-hashes --no-emit-project \
+  -o requirements.txt
+
+# 4. Deploy. The CLI validates agent.py, uploads the directory to
+#    Moss, builds the image on their side, and starts the worker.
+moss-agent deploy
+```
+
+The first deploy takes a minute or two for the image build. Follow-up
+deploys are faster.
+
+### Verify
+
+```bash
+moss-agent logs
+```
+
+Tail should show:
+
+```
+Moss index '<name>' loaded — queries will be sub-10ms
+registered worker ...
+```
+
+…then the worker sits idle waiting for room dispatches. That's the
+steady state — same behavior as a LiveKit agent anywhere, just on
+Moss's hosts instead of yours. Ctrl-C the log stream; the worker
+keeps running.
+
+### Local smoke test
+
+Optional but cheap before the first managed deploy. The worker will
+register against Moss's runtime from your laptop just fine:
+
+```bash
+cd voice-agent
+cp .env.example .env      # if you haven't already
 uv sync
 uv run python agent.py dev
 ```
 
 `agent.py dev` runs the worker in foreground mode with hot reload.
-`agent.py start` runs it in prod mode (and is the Dockerfile CMD).
+`agent.py start` (the Dockerfile CMD, see below) runs in prod mode.
 Both subcommands come from the underlying `livekit-agents` CLI that
-`moss-voice-agent-manager` re-exports.
+`moss-voice-agent-manager` re-exports — `MossAgentSession` resolves
+STT/LLM/TTS from the platform either way. Hit Ctrl-C when you see
+`registered worker`; the real deploy is `moss-agent deploy`, not this.
 
-### Alternate hosts
+### Re-deploying (pushing a code change)
 
-You can run the voice-agent anywhere Docker + outbound network to
-the Moss platform works — Fly.io, any VM, a second droplet, a
-Kubernetes cluster. Same container, same env vars, same behavior.
-The reason it ships on the argus droplet by default is operational
-simplicity: one droplet, one deploy command, one log stream per
-service. Scale out later by splitting the compose services onto
-dedicated hosts when actual load justifies it.
+```bash
+cd voice-agent
+uv export --format requirements-txt --no-hashes --no-emit-project \
+  -o requirements.txt    # only if deps changed
+moss-agent deploy
+```
+
+`moss-agent deploy` replaces the running worker on Moss's side. There
+is no separate restart or rolling-deploy step — the CLI handles it.
+
+### Alternate hosts (Docker fallback)
+
+`voice-agent/Dockerfile` stays in the tree as a self-hosting fallback,
+same as `web/Dockerfile` is for Vercel. If `moss-agent deploy` is
+unavailable (Moss-side outage, private cloud, whatever), you can build
+the container and run `python agent.py start` anywhere Docker +
+outbound network to `platform_ws_url` works — any VM, Fly.io, a
+second droplet, Kubernetes. Same container, same env vars, same
+behavior. Just mount the `voice-agent/.env` into the container and
+set `restart: unless-stopped`. The first-class path is
+`moss-agent deploy`; Docker is the escape hatch.
 
 ---
 

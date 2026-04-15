@@ -18,9 +18,9 @@ get stuck, the one authoritative reference is
 | 1 | Slack | Create Slack app from manifest | 5 min |
 | 2 | repo | Clone, fill `.env`, encrypt with sops | 10 min |
 | 3 | Moss | Seed the index with `build_index.py` | 5 min |
-| 4 | voice-agent | (Optional) local smoke-test with `agent.py dev` | 5 min |
+| 4 | voice-agent | `moss-agent deploy` to Moss-managed infra | 5 min |
 | 5 | web | `vercel --prod` to Vercel | 5 min |
-| 6 | droplet | `argus` → pick `mossaic` → provisions admin + voice-agent + Redis | 15 min |
+| 6 | droplet | `argus` → pick `mossaic` → provisions admin + Redis | 10 min |
 | 7 | smoke | End-to-end verification | 5 min |
 
 ---
@@ -174,14 +174,14 @@ agent or the Alpha Slider will return anything useful.
 
 ```bash
 cd voice-agent
-cp .env.example .env.local
+cp .env.example .env
 
-# Fill the three Moss vars in .env.local (same values you put in the
-# root .env — they're read by build_index.py from .env.local):
+# Fill the three Moss vars in .env (same values you put in the root
+# .env — they're read by build_index.py from voice-agent/.env):
 #   MOSS_PROJECT_ID=...
 #   MOSS_PROJECT_KEY=...
 #   MOSS_INDEX_NAME=...
-$EDITOR .env.local
+$EDITOR .env
 
 uv sync
 uv run python build_index.py
@@ -200,50 +200,72 @@ Check in the Moss dashboard that the index exists and shows 15 docs.
 
 ---
 
-## Step 4 — (Optional) Local smoke-test of the voice agent
+## Step 4 — Deploy the voice agent to Moss-managed infra
 
-**Goal.** Before you push anything to the droplet, confirm the Python
-voice agent can connect to the Moss platform from your dev machine.
-This is ~2 minutes and saves you a painful debug cycle on a droplet.
+**Goal.** Ship the Python voice agent to Moss's managed voice runtime
+via `moss-agent deploy`. This runs the agent on Moss-side
+infrastructure — no droplet, no container to host yourself. The web
+widget and the agent meet inside a LiveKit room on the Moss platform;
+you just need the worker registered.
 
 ```bash
 cd voice-agent
-# The agent reads .env.local via python-dotenv. Same Moss values.
-cp .env.example .env.local
-$EDITOR .env.local
+
+# 1. Populate .env with the same four Moss values you put in the root
+#    .env in Step 2. The CLI picks them up from .env automatically.
+cp .env.example .env
+$EDITOR .env
 # Fill: MOSS_PROJECT_ID, MOSS_PROJECT_KEY, MOSS_INDEX_NAME, MOSS_VOICE_AGENT_ID
 
-uv run python agent.py dev
+# 2. Install the Moss agent CLI (ships in a separate package from
+#    moss-voice-agent-manager — that's why `uv sync` alone doesn't
+#    give you a `moss-agent` binary).
+uv tool install moss-agent-cli
+
+# 3. Make sure requirements.txt is current. It's checked into the
+#    repo, regenerated from uv.lock, and is what moss-agent deploy
+#    feeds to its build step.
+uv export --format requirements-txt --no-hashes --no-emit-project \
+  -o requirements.txt
+
+# 4. Deploy. The CLI validates agent.py, ships the directory to Moss,
+#    and starts the worker on their infra.
+moss-agent deploy
 ```
 
-*(There is no `moss-agent` CLI — `moss-voice-agent-manager@1.0.0b14`
-ships no console_scripts entry points. The real deploy path is
-`python agent.py start`, matching the package's LiveKit-agents
-ancestry and what `voice-agent/Dockerfile` runs as its CMD. This same
-command runs inside the Docker container that argus deploys in Step
-6, so you get the same behavior locally.)*
+**Verify:** `moss-agent deploy` prints a deploy ID and transitions
+through build → running. Then stream the logs from the managed
+runtime:
 
-**Verify:** The process should log:
+```bash
+moss-agent logs
+```
+
+You should see:
 
 ```
 Moss index '<name>' loaded — queries will be sub-10ms
 registered worker ...
 ```
 
-…and then sit idle waiting for job dispatches. Hit Ctrl-C to stop —
-the prod deploy runs in Docker on the droplet, not on your laptop.
+…and then the worker sits idle waiting for job dispatches from the
+voice room. That's the normal steady state — no further action
+required. Ctrl-C the log stream; the worker keeps running on Moss.
 
 **If it fails:**
+- `moss-agent: command not found` → `uv tool install moss-agent-cli`
+  didn't put the binary on `$PATH`. Run `uv tool update-shell` and
+  open a new terminal, or use `uv tool run moss-agent deploy`.
+- `missing requirements.txt` → you skipped step 3. Re-run `uv export`.
 - `MOSS_VOICE_AGENT_ID not found` → create a voice agent in the Moss
-  dashboard (Step 0) and set the env var in `voice-agent/.env.local`.
-- `KeyError: 'MOSS_PROJECT_ID'` → your `.env.local` isn't where the
-  agent expects. Must be at `voice-agent/.env.local`, not the repo
-  root `.env`.
-- `ModuleNotFoundError: moss_voice_agent_manager` → `uv sync` first.
-
-**You can skip this entire step** if you want to go straight to the
-droplet deploy in Step 6. It's a dev-confidence step, not a deploy
-step.
+  dashboard (Step 0) and set the env var in `voice-agent/.env`.
+- `authentication failed` / `403` on deploy → `MOSS_PROJECT_KEY` is
+  wrong or doesn't have voice-agent deploy scope. Regenerate it from
+  the Moss dashboard and refill `.env`.
+- Worker logs show "registered worker" but the voice widget is silent
+  → the browser token-mint route on Vercel is using a different
+  `MOSS_VOICE_AGENT_ID` than the one you deployed against. Check
+  `vercel env ls` vs. `voice-agent/.env`.
 
 ---
 
@@ -286,19 +308,22 @@ vercel --prod
 - `Forbidden: origin not allowed (403)` → `ALLOWED_ORIGINS` on
   Vercel doesn't include the production URL. Update it and redeploy.
 - The voice widget connects but the agent never speaks → the
-  voice-agent container on the droplet isn't running yet (Step 6).
-  SSH into the droplet and check `docker compose logs voice-agent`.
+  voice-agent worker on Moss-managed infra isn't registered yet
+  (Step 4). Run `moss-agent logs` and confirm you see
+  `registered worker` near the tail. If not, redeploy with
+  `moss-agent deploy` from `voice-agent/`.
 - Alpha Slider returns an empty list → the Moss index isn't seeded.
   Re-run Step 3.
 
 ---
 
-## Step 6 — Deploy admin + voice-agent to a droplet via argus
+## Step 6 — Deploy admin to a droplet via argus
 
 **Goal.** Spin up a DigitalOcean droplet, install Docker + Node, clone
-mossaic, decrypt `.env.enc` with your age key, boot **three services**
-in one shot: admin (OpenClaw gateway on Slack), voice-agent (Python
-worker that WebSocket-connects to the Moss voice runtime), and Redis.
+mossaic, decrypt `.env.enc` with your age key, and boot **two
+services**: admin (OpenClaw gateway on Slack) and Redis (session +
+rate-limit backend for admin). The voice agent is already running on
+Moss-managed infra from Step 4, so it is not part of this step.
 
 ```bash
 # 1. Make sure argus sees mossaic
@@ -317,8 +342,9 @@ In the argus TUI:
 2. **Client:** pick `mossaic` from the list. argus pre-selects the
    `main` branch (via `default_branch` in `clients.json`).
 3. **Region:** pick one close to your Slack users (e.g. `nyc3`, `ams3`).
-4. **Size:** `s-2vcpu-2gb` minimum (the admin image build peaks
-   around 1.5 GB RAM).
+4. **Size:** `s-1vcpu-2gb` is enough now that the voice-agent is off
+   the droplet — the admin image build peaks around 1.5 GB RAM, so
+   1 GB RAM droplets OOM during `pnpm install`. Keep 2 GB.
 5. **Image:** Ubuntu 24.04 LTS.
 6. **SSH key:** pick your DO SSH key.
 7. **Local SSH key:** pick the matching local private key.
@@ -334,10 +360,9 @@ argus will:
    `~/.config/oc-secrets/age-key.txt`.
 3. Run `./scripts/bootstrap.sh --age-key ~/.config/oc-secrets/age-key.txt --client mossaic`
    as `ab`, which installs sops/age, decrypts `.env.enc` → `.env`,
-   and `docker compose up -d admin redis voice-agent` (all three
-   services in one invocation — the voice-agent runs as a long-lived
-   Python worker that maintains a WebSocket to the Moss voice
-   runtime).
+   and runs `docker compose up -d admin redis`. Two services, one
+   invocation. The voice-agent surface is Moss-managed (Step 4) and
+   never touches this droplet.
 
 **Verify (from the argus log pane, then via SSH):**
 
@@ -353,9 +378,8 @@ The log pane should stream these markers:
 Then SSH into the droplet from argus (SSH hotkey) and:
 ```bash
 cd /opt/openclaw/repo
-docker compose ps admin redis voice-agent    # all three should be "running"
+docker compose ps admin redis    # both should be "running"
 docker compose logs -f admin | head -30
-docker compose logs -f voice-agent | head -20
 ```
 
 Admin should show:
@@ -366,11 +390,8 @@ Admin should show:
 Slack socket-mode connection established
 ```
 
-Voice-agent should show:
-```
-Moss index '<name>' loaded — queries will be sub-10ms
-registered worker
-```
+(The voice-agent worker lives on Moss-managed infra — check its
+health from your laptop with `moss-agent logs`, not from the droplet.)
 
 **If it fails:**
 - `no age key provided` → argus didn't forward the key. Check that
@@ -433,7 +454,9 @@ registered worker
 
 **If it fails:** Open `docs/deploy.md` → Troubleshooting section.
 Common causes:
-- Voice widget silent → Step 4 voice-agent isn't deployed/logged in.
+- Voice widget silent → Step 4 `moss-agent deploy` didn't finish
+  or the worker isn't registered. `moss-agent logs` from
+  `voice-agent/` and look for `registered worker`.
 - Alpha Slider returns 500 → `MOSS_PROJECT_KEY` missing in Vercel env.
 - `@Mossaic` doesn't respond → Slack bot isn't in the channel,
   `SLACK_KNOWLEDGE_CHANNEL_ID` is wrong, or admin container isn't
@@ -453,7 +476,8 @@ set in `ADMIN_LLM_MODEL`.
 ### Post-launch hygiene
 
 - **Monitor.** `docker compose logs -f admin` on the droplet;
-  `uv run moss-agent logs` for the voice agent; Vercel dashboard
+  `moss-agent logs` (from `voice-agent/`, or anywhere the CLI is
+  installed and logged in) for the voice agent; Vercel dashboard
   for web/.
 - **Rotate.** Anthropic/Moss/Slack tokens every 90 days. Re-encrypt
   `.env` → `.env.enc` → push → re-run `./scripts/bootstrap.sh` on

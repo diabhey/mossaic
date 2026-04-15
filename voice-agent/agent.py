@@ -16,7 +16,7 @@ from livekit.agents import Agent, ChatContext, ChatMessage, JobContext, WorkerOp
 from moss import MossClient, QueryOptions
 from moss_voice_agent_manager import MossAgentSession, MossConfig
 
-load_dotenv(".env.local")
+load_dotenv(".env")
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("mossaic.voice-agent")
