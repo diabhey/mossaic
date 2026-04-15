@@ -50,7 +50,7 @@ age --version
 
 You also need:
 
-- **Docker Desktop** running (for local compose testing and the admin image build)
+- **Docker** (Desktop on macOS, Engine + compose v2 plugin on Linux) — only used for `docker compose config` sanity checks locally; the actual containers run on the droplet, so a stopped Docker daemon is fine for everything except local validation.
 - **argus** — the provisioning TUI at `~/code/diabhey/argus` (`cargo build --release` if not built)
 - **Vercel CLI** — `pnpm add -g vercel` if missing
 
@@ -66,7 +66,7 @@ Collect these into a plaintext scratchpad — you'll paste them in Step 2.
 | `MOSS_VOICE_AGENT_ID` | Moss dashboard → Voice agents → create one → copy ID |
 | `ANTHROPIC_API_KEY` | Anthropic console → API keys |
 | `DATABASE_URL` | Neon console → create DB → read-only role connection string |
-| `REDIS_URL` | `redis://redis:6379` (compose default — no action needed for local admin) |
+| `REDIS_URL` | `redis://127.0.0.1:6379` — the docker-compose Redis sidecar binds to the host port; admin reaches it as a local TCP service |
 | `DO_TOKEN` | DigitalOcean → API → personal access token (for argus) |
 | `GH_TOKEN` | `gh auth login` (for argus SSH key registration) |
 | age private key | You should already have this in `~/.config/sops/age/keys.txt`; if not, `age-keygen -o ~/.config/sops/age/keys.txt` |
@@ -354,12 +354,20 @@ In the argus TUI:
 5. **Image:** Ubuntu 24.04 LTS.
 6. **SSH key:** pick your DO SSH key.
 7. **Local SSH key:** pick the matching local private key.
-8. **Packages:** leave **Docker** and **Node 22** checked (both are
-   load-bearing — Docker runs the Redis sidecar, Node 22 hosts the
-   OpenClaw process). `gh`, `Starship`, `shell-kit` are optional
-   shell QoL. You can **uncheck** `OpenClaw` — argus's "OpenClaw"
-   package just clones the client repo and runs its bootstrap, which
-   mossaic does via `scripts/bootstrap.sh` anyway.
+8. **Packages:** leave **Docker**, **Node 22**, and **OpenClaw**
+   all checked. They are all load-bearing:
+   - **Docker** — runs the Redis sidecar.
+   - **Node 22** — hosts the OpenClaw process under systemd.
+   - **OpenClaw** — this argus package is what wraps the client-repo
+     clone and bootstrap-invocation logic in `setup-remote.sh`'s
+     `__IF_openclaw__` block. **Unchecking it skips the
+     `git clone diabhey/mossaic` step entirely**, so
+     `/opt/openclaw/repo` never gets created and `scripts/bootstrap.sh`
+     never runs. The "openclaw" name is misleading — it really means
+     "clone the client repo and trigger its bootstrap." Keep it on.
+
+   `gh`, `Starship`, `shell-kit` are optional shell QoL — feel free
+   to uncheck them to save ~30 seconds.
 9. Confirm and watch the log pane.
 
 argus will:
