@@ -42,7 +42,6 @@ node --version        # need ≥ 22
 pnpm --version        # need ≥ 9
 python3 --version     # need ≥ 3.12
 uv --version
-docker compose version  # must be v2 plugin, not legacy docker-compose
 gh --version
 sops --version        # need ≥ 3.9
 age --version
@@ -50,9 +49,14 @@ age --version
 
 You also need:
 
-- **Docker** (Desktop on macOS, Engine + compose v2 plugin on Linux) — only used for `docker compose config` sanity checks locally; the actual containers run on the droplet, so a stopped Docker daemon is fine for everything except local validation.
 - **argus** — the provisioning TUI at `~/code/diabhey/argus` (`cargo build --release` if not built)
 - **Vercel CLI** — `pnpm add -g vercel` if missing
+
+You **do not** need Docker on your laptop. The only container in the
+whole stack is the Redis sidecar on the droplet, and argus's
+`setup-remote.sh` installs Docker there. web/ → Vercel,
+voice-agent/ → Moss-managed, admin/ → systemd on the droplet —
+nothing runs in Docker locally.
 
 ### Credentials
 
