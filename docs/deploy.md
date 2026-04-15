@@ -76,11 +76,6 @@ No LiveKit, Deepgram, OpenAI, or Cartesia keys — the voice runtime
 lives on the Moss platform and the web tier only mints tokens against
 it via `@moss-tools/voice-server`, which is pure JS.
 
-The included `web/Dockerfile` stays in the tree as a self-hosting
-fallback — useful for running web/ alongside the admin stack on the
-same droplet during development, or for a future pivot to
-Fly/Render/anywhere-with-Node.
-
 ### Why not Cloudflare Workers
 
 Cloudflare Workers (via `@opennextjs/cloudflare`) was the original
@@ -167,11 +162,12 @@ uv run python agent.py dev
 ```
 
 `agent.py dev` runs the worker in foreground mode with hot reload.
-`agent.py start` (the Dockerfile CMD, see below) runs in prod mode.
-Both subcommands come from the underlying `livekit-agents` CLI that
-`moss-voice-agent-manager` re-exports — `MossAgentSession` resolves
-STT/LLM/TTS from the platform either way. Hit Ctrl-C when you see
-`registered worker`; the real deploy is `moss-agent deploy`, not this.
+`agent.py start` is the production entry point that `moss-agent
+deploy` invokes on Moss-managed infra. Both subcommands come from
+the underlying `livekit-agents` CLI that `moss-voice-agent-manager`
+re-exports — `MossAgentSession` resolves STT/LLM/TTS from the
+platform either way. Hit Ctrl-C when you see `registered worker`;
+the real deploy is `moss-agent deploy`, not this.
 
 ### Re-deploying (pushing a code change)
 
@@ -184,18 +180,6 @@ moss-agent deploy
 
 `moss-agent deploy` replaces the running worker on Moss's side. There
 is no separate restart or rolling-deploy step — the CLI handles it.
-
-### Alternate hosts (Docker fallback)
-
-`voice-agent/Dockerfile` stays in the tree as a self-hosting fallback,
-same as `web/Dockerfile` is for Vercel. If `moss-agent deploy` is
-unavailable (Moss-side outage, private cloud, whatever), you can build
-the container and run `python agent.py start` anywhere Docker +
-outbound network to `platform_ws_url` works — any VM, Fly.io, a
-second droplet, Kubernetes. Same container, same env vars, same
-behavior. Just mount the `voice-agent/.env` into the container and
-set `restart: unless-stopped`. The first-class path is
-`moss-agent deploy`; Docker is the escape hatch.
 
 ---
 
@@ -214,40 +198,68 @@ services across clients. Mossaic is registered as a client in
 }
 ```
 
+**Deploy topology on the droplet.** Mossaic follows the same pattern
+as `diabhey/mosaic/deploy/bootstrap.sh` — OpenClaw runs as a host-level
+npm-installed binary under a `mossaic-admin.service` systemd unit, and
+Redis runs alongside it as a sidecar container bound to
+`127.0.0.1:6379`. There are **no production Docker images for admin,
+web, or voice-agent** — the repo's `docker-compose.yml` only defines
+the Redis sidecar.
+
 The full end-to-end flow:
 
 1. **Open argus:** `argus` in a terminal. Press the create-droplet
    hotkey to open the wizard.
 2. **Pick `mossaic` from the client list.** Argus pre-selects the
    `main` branch (via `default_branch`). Pick a droplet size, region,
-   SSH key, and enabled packages — the `Docker`, `Node.js 22`,
-   `OpenClaw`, and `shell-kit` defaults are correct for mossaic.
-3. **Argus provisions** the droplet, runs `scripts/setup-remote.sh`
-   as root (system update, user `ab`, Docker, Node, gh, age key into
+   SSH key, and enabled packages — **Docker** and **Node 22** are
+   load-bearing (Docker for the Redis sidecar, Node 22 for the
+   host-level OpenClaw process). `gh`, `Starship`, and `shell-kit`
+   are optional shell QoL. You can uncheck argus's **OpenClaw**
+   package — that package just clones the client repo and runs its
+   bootstrap, which mossaic does via `scripts/bootstrap.sh` anyway.
+3. **Argus provisions** the droplet, runs its `setup-remote.sh` as
+   root (system update, user `ab`, Docker, Node 22, age key into
    `~/.config/oc-secrets/age-key.txt`), then clones
    `git@github.com:diabhey/mossaic.git` into `/opt/openclaw/repo`.
 4. **Argus invokes mossaic's bootstrap** as the `ab` user:
 
-   ```
+   ```bash
    cd /opt/openclaw/repo
    ./scripts/bootstrap.sh \
      --age-key ~/.config/oc-secrets/age-key.txt \
      --client mossaic
    ```
 
-5. **`scripts/bootstrap.sh` resolves `.env`** — see the env resolution
-   section below — then runs `docker compose build admin && docker
-   compose up -d admin redis`. When it finishes, the admin OpenClaw
-   gateway is live on the droplet, connected to Slack over Socket
-   Mode, and pointed at your Moss index.
-
+5. **`scripts/bootstrap.sh` runs the native deploy flow**:
+   - Installs sops + age, resolves the age key, decrypts `.env.enc`
+     into `.env` at the repo root (see the sops section below for
+     details).
+   - Sets up a user-local npm prefix at `~/.npm-global/` so global
+     installs don't need sudo.
+   - `npm install -g openclaw` — installs the OpenClaw CLI on the
+     host at `/home/ab/.npm-global/bin/openclaw`.
+   - `npm install -g pnpm@9.15.9` — pinned so every droplet uses the
+     same resolver against the extension lockfiles.
+   - Loops `admin/extensions/*/` and runs
+     `pnpm install --prod --frozen-lockfile` in each — builds the
+     extensions in place.
+   - `docker compose up -d redis` — boots the Redis sidecar
+     (port bound to 127.0.0.1:6379 per `docker-compose.yml`).
+   - Waits up to 60 seconds for Redis to respond to `PING`.
+   - Copies `scripts/mossaic-admin.service` to
+     `/etc/systemd/system/mossaic-admin.service`.
+   - `systemctl daemon-reload && systemctl enable --now
+     mossaic-admin.service` — starts the admin gateway.
+   - Tails the journal for 3 seconds to confirm the unit is active.
 6. **Verify** by posting `@Mossaic status` in your
-   `#knowledge-mgmt` channel. If you see the list of Moss indexes,
-   the whole pipeline is live.
+   `#knowledge-mgmt` channel. If the concierge replies with the
+   list of Moss indexes, the whole pipeline is live.
 
 You can SSH into the droplet from argus directly (there's an SSH
-hotkey in the TUI) and run `docker compose logs -f admin` from
-`/opt/openclaw/repo` to watch the gateway in real time.
+hotkey in the TUI) and run `journalctl -u mossaic-admin -f` to watch
+the gateway in real time. For the Redis sidecar, use
+`docker compose logs -f redis`.
 
 ### Re-deploying (pushing a code change)
 
@@ -262,36 +274,65 @@ git pull
   --client mossaic
 ```
 
-`docker compose up -d admin redis` is idempotent: if the image hasn't
-changed nothing restarts; if it has, only the admin container
-recreates.
+`bootstrap.sh` is idempotent. On a re-run:
+
+- OpenClaw, pnpm, Docker, sops, and age are all skipped if already
+  installed.
+- Extensions are reinstalled against the pulled lockfiles (no-op if
+  nothing in `admin/extensions/*/` changed).
+- Redis stays up — `docker compose up -d redis` is a no-op if the
+  container is already running.
+- The systemd unit file is re-copied and `systemctl enable --now`
+  runs again, which restarts the service and picks up any changes to
+  `admin/openclaw.config.json5` or the extensions. This is the
+  intended path for config-only changes: `git pull` →
+  `./scripts/bootstrap.sh ...` → restart happens automatically.
+
+For a config-only hotfix without a full bootstrap re-run, you can
+just `sudo systemctl restart mossaic-admin` after editing the
+config file in place. Not recommended unless you know the config
+change is small and isolated.
 
 ---
 
 ## Admin — without argus
 
 If you're deploying from a laptop, to a VM you already have, or to
-any non-DigitalOcean host, the manual path is short.
+any non-DigitalOcean host, the manual path is short. Same systemd
+flow as the argus path, just with you doing the provisioning.
 
 ### 0. Target host requirements
 
-- Ubuntu/Debian (or any Docker-capable Linux — the Dockerfile is
-  Alpine-friendly)
-- Docker Engine + `docker compose` v2 (the plugin, not legacy
-  `docker-compose`)
-- Git, plus an SSH key that can clone `diabhey/mossaic`
+- Ubuntu/Debian (the systemd unit assumes `/etc/systemd/system/` and
+  `journalctl`; any systemd-based Linux should work)
+- **Node.js 22** — `curl -fsSL https://deb.nodesource.com/setup_22.x
+  | sudo -E bash - && sudo apt-get install -y nodejs`
+- **Docker Engine + `docker compose` v2 plugin** — for the Redis
+  sidecar. `bootstrap.sh` installs Docker itself if missing.
+- Git, plus an SSH key that can clone `diabhey/mossaic` (or HTTPS
+  access, which `bootstrap.sh` prefers)
+- `sudo` without a password for the bootstrap user (the script runs
+  `sudo systemctl daemon-reload` and `sudo cp` to
+  `/etc/systemd/system/`)
 - Outbound network to Slack, Moss, Anthropic/OpenAI/Google/Groq
-  (whichever provider you've picked for `ADMIN_LLM_MODEL`), and Neon
+  (whichever provider you've picked for `ADMIN_LLM_MODEL`), Neon, and
+  the npm registry
 - No inbound ports need to be open — admin runs Slack Socket Mode
 
 ### 1. Clone the repo
 
 ```bash
-sudo mkdir -p /opt/mossaic
-sudo chown "$USER":"$USER" /opt/mossaic
-git clone git@github.com:diabhey/mossaic.git /opt/mossaic
-cd /opt/mossaic
+sudo mkdir -p /opt/openclaw
+sudo chown "$USER":"$USER" /opt/openclaw
+git clone https://github.com/diabhey/mossaic.git /opt/openclaw/repo
+cd /opt/openclaw/repo
 ```
+
+The path `/opt/openclaw/repo` matches argus's convention and is
+referenced as-is inside `scripts/mossaic-admin.service`
+(`WorkingDirectory=/opt/openclaw/repo/admin`). If you want to use a
+different path, edit the unit file's `WorkingDirectory`,
+`EnvironmentFile`, and `ExecStart` lines before running bootstrap.
 
 ### 2. Populate `.env`
 
@@ -300,67 +341,60 @@ Copy the template and fill it in:
 ```bash
 cp .env.example .env
 $EDITOR .env
+chmod 600 .env
 ```
 
 Required values for the admin surface:
 
-```
+```bash
 MOSS_PROJECT_ID=
 MOSS_PROJECT_KEY=
 MOSS_INDEX_NAME=
 ADMIN_LLM_MODEL=anthropic:claude-sonnet-4-20250514
-ANTHROPIC_API_KEY=              # or OPENAI_API_KEY / GOOGLE_API_KEY / GROQ_API_KEY
-DATABASE_URL=                   # Neon, read-only role
-REDIS_URL=redis://redis:6379    # compose default
+ANTHROPIC_API_KEY=                 # or OPENAI_API_KEY / GOOGLE_API_KEY / GROQ_API_KEY
+DATABASE_URL=                      # Neon
+REDIS_URL=redis://127.0.0.1:6379   # host-bound redis container port
 SLACK_APP_TOKEN=xapp-...
 SLACK_BOT_TOKEN=xoxb-...
 SLACK_KNOWLEDGE_CHANNEL_ID=C0123456789
 ```
 
 If you're setting this up on a fresh VM and want to keep secrets out
-of shell history, `scp .env your-host:/opt/mossaic/.env` from a
+of shell history, `scp .env your-host:/opt/openclaw/repo/.env` from a
 trusted machine is the tidiest path. Make sure the file ends up
 `chmod 600`.
 
 ### 3. Boot
 
-You have two equivalent ways to run the same commands:
-
-**Option A — run the bootstrap script directly**, which does the
-same thing argus runs:
-
 ```bash
-./scripts/bootstrap.sh --client mossaic
+./scripts/bootstrap.sh --age-key /path/to/age-key.txt --client mossaic
 ```
 
 The `--age-key` flag points at your age private key for sops
 decryption. See the [Sops path](#sops-encrypted-env) below — it's the
 canonical pattern used by `diabhey/mosaic` and
-`diabhey/openclaw-deploy`, and argus is pre-wired for it.
+`diabhey/openclaw-deploy`, and argus is pre-wired for it. If you
+don't want sops at all, you can put a pre-populated `.env` at
+`/opt/openclaw/repo/.env` before running bootstrap and the script
+will skip the decrypt step.
 
-**Option B — plain docker compose**, if you'd rather bypass the
-script:
-
-```bash
-docker compose pull redis
-docker compose build admin
-docker compose up -d admin redis
-```
-
-Same result.
+`bootstrap.sh` is the single source of truth for what runs on the
+droplet. The admin gateway is host-level systemd; Docker only runs
+the Redis sidecar.
 
 ### 4. Verify
 
 ```bash
-docker compose ps admin redis
-docker compose logs -f admin
+systemctl status mossaic-admin    # should show "active (running)"
+docker compose ps redis           # should show "healthy"
+journalctl -u mossaic-admin -n 50 --no-pager
 ```
 
-The admin logs should show:
+The admin journal should show:
 
-```
+```text
 [moss-knowledge] registered (project: proj_..., index: ..., searchMode: default, scoreThreshold: 0)
-[moss-knowledge] service started (project: proj_..., index: ..., autoIndex: true)
+[moss-knowledge] service started (project: proj_..., index: ..., autoIndex: false)
 Slack socket-mode connection established
 ```
 
@@ -370,21 +404,33 @@ replies with a Moss index listing, you're live.
 ### 5. Updating
 
 ```bash
-cd /opt/mossaic
+cd /opt/openclaw/repo
 git pull
-./scripts/bootstrap.sh --client mossaic   # OR docker compose up -d --build admin
+./scripts/bootstrap.sh --age-key /path/to/age-key.txt --client mossaic
 ```
 
 Redis keeps its volume across restarts (`redis-data` named volume in
 `docker-compose.yml`) so sessions and rate-limit state survive
-redeploys.
+redeploys. The `mossaic-admin.service` systemd unit gets re-enabled
+by bootstrap, which restarts it and picks up config/extension changes.
 
 ### 6. Stopping / tearing down
 
 ```bash
-docker compose down              # stop + remove containers, keep volumes
-docker compose down -v           # stop + remove containers AND volumes
+sudo systemctl stop mossaic-admin        # stop admin gateway
+sudo systemctl disable mossaic-admin     # prevent start on boot
+sudo rm /etc/systemd/system/mossaic-admin.service
+sudo systemctl daemon-reload
+
+docker compose down                      # stop + remove redis container, keep volume
+docker compose down -v                   # ALSO remove redis-data volume (destructive)
+
+# Optional: remove the host-installed OpenClaw + pnpm
+npm uninstall -g openclaw pnpm
 ```
+
+`docker-compose.yml` only defines the `redis` service, so
+`docker compose down` is scoped entirely to the Redis sidecar.
 
 ---
 
@@ -488,20 +534,28 @@ the clone.
 
 **`moss-knowledge` plugin crashes on start with a type error** —
 you're on an older OpenClaw. The plugin pins `openclaw >=2026.4.14`;
-upgrade with `pnpm -C admin/extensions/moss-knowledge install` or
-rebuild the admin image (`docker compose build admin --no-cache`).
+upgrade with `npm install -g openclaw@latest` on the droplet, then
+`pnpm install --prod --frozen-lockfile` inside
+`admin/extensions/moss-knowledge/`, then
+`sudo systemctl restart mossaic-admin`.
 
 **Bot stays silent in Slack** — check the allowlist. The config
 resolves `${SLACK_KNOWLEDGE_CHANNEL_ID}` at boot; if that env var is
 unset or points at a different channel, the gateway ignores messages.
 
 **Concierge says "I don't have access to the moss_index tool"** —
-`moss-knowledge` didn't register. Check admin logs for the
+`moss-knowledge` didn't register. Check
+`journalctl -u mossaic-admin -n 200` for the
 `moss-knowledge: registered (project: ...)` line. Common causes:
 wrong `MOSS_PROJECT_ID`/`MOSS_PROJECT_KEY`, or the plugin wasn't
-built (`pnpm install` in `admin/extensions/moss-knowledge/`).
+installed on the host (`pnpm install --prod --frozen-lockfile` in
+`admin/extensions/moss-knowledge/`).
 
-**Out-of-memory on a cheap droplet** — the `admin` container builds
-from scratch on first deploy, which peaks around 1.5GB. Use at least
-a 2GB droplet for the initial `docker compose build`; you can drop
-to 1GB for runtime.
+**Out-of-memory on a small droplet** — the first-boot host-level
+installs (`npm install -g openclaw`, `npm install -g pnpm`, and
+`pnpm install` across every extension) peak around 800 MB. A 1 GB
+droplet is tight and can OOM during `pnpm install` for the larger
+extensions; use a **2 GB droplet** for the initial bootstrap. After
+the first bootstrap completes, runtime memory is ~400 MB for the
+mossaic-admin process itself plus ~100 MB for redis — 1 GB is fine
+for ongoing operation if you downgrade post-bootstrap.

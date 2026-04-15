@@ -91,11 +91,12 @@ pnpm -C extensions/moss-knowledge install    # once per checkout
 openclaw --config openclaw.config.json5
 ```
 
-Or via Docker Compose (which runs the whole stack — admin, Redis, web,
-voice-agent — together):
+Or, if you've already run `scripts/bootstrap.sh` on a droplet, the
+admin gateway is already live as the `mossaic-admin` systemd service:
 
 ```bash
-docker compose up admin redis
+sudo systemctl restart mossaic-admin
+journalctl -u mossaic-admin -f
 ```
 
 OpenClaw logs should show:
@@ -160,8 +161,8 @@ OLLAMA_BASE_URL=http://host.docker.internal:11434
 The config line in `admin/openclaw.config.json5` is
 `model: { primary: "${ADMIN_LLM_MODEL}" }` — no other admin file
 mentions a specific provider. Restart the gateway
-(`docker compose restart admin` or re-run `openclaw`) to pick up the
-change.
+(`sudo systemctl restart mossaic-admin` on the droplet, or re-run
+`openclaw` if you're iterating locally) to pick up the change.
 
 Two things to keep in mind when choosing:
 

@@ -1,0 +1,38 @@
+[Unit]
+Description=Mossaic Admin OpenClaw Gateway
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+User=ab
+Group=ab
+
+# Run from the repo's admin/ directory so relative plugin paths in
+# admin/openclaw.config.json5 (e.g. "./extensions/moss-knowledge")
+# resolve correctly without a dual-config split.
+WorkingDirectory=/opt/openclaw/repo/admin
+
+# Secrets come from the sops-decrypted .env at the repo root. The
+# bootstrap script ensures this file exists before `systemctl enable`.
+EnvironmentFile=/opt/openclaw/repo/.env
+Environment=NODE_ENV=production
+Environment=NODE_OPTIONS=--max-old-space-size=2048
+
+# Absolute path to the openclaw binary installed by bootstrap.sh via
+# the ab user's ~/.npm-global prefix. Systemd units don't inherit an
+# interactive shell PATH, so absolute paths are required here.
+ExecStart=/home/ab/.npm-global/bin/openclaw start --config /opt/openclaw/repo/admin/openclaw.config.json5
+
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=65536
+
+# Redirect stdout/stderr to the systemd journal so logs are accessible
+# via `journalctl -u mossaic-admin -f`.
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

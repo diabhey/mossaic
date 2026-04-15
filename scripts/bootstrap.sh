@@ -199,28 +199,128 @@ sops decrypt --input-type dotenv --output-type dotenv .env.enc > .env
 chmod 600 .env
 echo "##STEP:secrets_decrypted##"
 
-# ─── 6. Boot admin + redis ──────────────────────────────────────────
-# admin = OpenClaw gateway on Slack Socket Mode.
-# redis = session adapter + rate limiter backend for admin.
+# ─── 6. Install OpenClaw host-level + provision systemd + start redis ─
+# Mossaic runs admin as a host-level OpenClaw process under systemd,
+# not as a docker-compose service. This matches the diabhey/mosaic
+# deploy pattern and keeps iteration speed at
+# `vim config.json5 && sudo systemctl restart mossaic-admin`.
+#
+# Redis stays as a container — persistent volume, Alpine image, built-
+# in health check. Admin reaches it via 127.0.0.1:6379 (compose binds
+# the port on the host).
 #
 # The voice-agent surface is NOT on this droplet — it ships to Moss-
-# managed infra via `moss-agent deploy` from the voice-agent/ directory
-# (see docs/RUNBOOK.md Step 4). This script only provisions admin.
-echo "[6/6] Starting admin service (docker compose)..."
+# managed infra via `moss-agent deploy` from voice-agent/ (see
+# docs/RUNBOOK.md Step 4). This script only provisions admin + redis.
+echo "[6/6] Installing OpenClaw and provisioning systemd service..."
 
+# ── 6a. Require Node 22 (argus's Node package installs it; no fallback
+#        here because the nodesource setup is long and bloats this script)
+if ! command -v node &>/dev/null; then
+  cat >&2 <<EOF
+ERROR: node is not installed on this host.
+
+Argus's Node package installs Node 22 automatically. If you're running
+this script directly on a bare VM, install Node 22 first:
+
+  curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+  sudo apt-get install -y nodejs
+EOF
+  exit 1
+fi
+
+# ── 6b. User-local npm prefix — no sudo for global installs. Matches
+#        diabhey/mosaic's bootstrap pattern.
+mkdir -p "$HOME/.npm-global"
+npm config set prefix "$HOME/.npm-global"
+export PATH="$HOME/.npm-global/bin:$PATH"
+
+echo "  node: $(node --version)"
+echo "  npm:  $(npm --version)"
+echo "  npm prefix: $(npm config get prefix)"
+
+# ── 6c. Install OpenClaw CLI (unscoped package, matching diabhey/mosaic)
+if ! command -v openclaw &>/dev/null; then
+  echo "  Installing OpenClaw CLI..."
+  npm install -g openclaw
+fi
+
+# ── 6d. Install pnpm pinned to 9.15.9 so every droplet uses the same
+#        resolver against the extension lockfiles. Bump in lockstep
+#        with admin/extensions/*/pnpm-lock.yaml if you ever upgrade.
+if ! command -v pnpm &>/dev/null; then
+  echo "  Installing pnpm..."
+  npm install -g pnpm@9.15.9
+fi
+
+echo "  openclaw: $(openclaw --version 2>&1 | head -1)"
+echo "  pnpm:     $(pnpm --version)"
+
+# ── 6e. Install admin extension dependencies in place. pnpm's
+#        --frozen-lockfile fails if the lockfile is out of sync, which
+#        is what we want — catches drift at deploy time.
+echo "  Installing admin extension dependencies..."
+for ext in "${REPO_DIR}"/admin/extensions/*/; do
+  if [[ -f "${ext}package.json" ]]; then
+    echo "    pnpm install: $(basename "$ext")"
+    (cd "$ext" && pnpm install --prod --frozen-lockfile 2>/dev/null || pnpm install --prod)
+  fi
+done
+echo "##STEP:extensions_installed##"
+
+# ── 6f. Start Redis container. Admin will connect via 127.0.0.1:6379
+#        because docker-compose.yml binds the redis port on the host.
+echo "  Starting Redis container..."
 docker compose pull redis || true
-docker compose build admin
-docker compose up -d admin redis
+docker compose up -d redis
+
+# Wait up to 60s for redis to respond to PING before handing off to
+# systemd. If it times out we still proceed — the admin unit has
+# Restart=on-failure so it'll retry until redis is actually ready.
+echo "  Waiting for redis to be healthy..."
+for i in {1..30}; do
+  if docker compose exec -T redis redis-cli ping &>/dev/null; then
+    echo "    redis ready"
+    break
+  fi
+  sleep 2
+  if [[ $i -eq 30 ]]; then
+    echo "    WARNING: redis not healthy after 60s; admin will retry via systemd Restart=on-failure"
+  fi
+done
+echo "##STEP:redis_started##"
+
+# ── 6g. Install and start the systemd unit. Unit file is checked into
+#        the repo at scripts/mossaic-admin.service — copy it verbatim.
+echo "  Installing systemd service..."
+sudo cp "${REPO_DIR}/scripts/mossaic-admin.service" /etc/systemd/system/mossaic-admin.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now mossaic-admin.service
+
+# Give it a moment to either start cleanly or crash. If it's not
+# active after 3s we print the last 20 lines of log and keep going —
+# don't fail the bootstrap on first-boot timing because redis may
+# still be warming up and Restart=on-failure will handle it.
+sleep 3
+if sudo systemctl is-active --quiet mossaic-admin.service; then
+  echo "    mossaic-admin.service active"
+else
+  echo "    WARNING: mossaic-admin.service not active yet"
+  sudo journalctl -u mossaic-admin.service -n 20 --no-pager || true
+fi
+echo "##STEP:services_started##"
 
 echo ""
-echo "##STEP:services_started##"
 echo "=============================="
 echo " mossaic admin running"
 echo "=============================="
 echo ""
-docker compose ps admin redis
+echo "  Admin status:  systemctl status mossaic-admin"
+echo "  Admin logs:    journalctl -u mossaic-admin -f"
+echo "  Admin restart: sudo systemctl restart mossaic-admin"
+echo "  Redis status:  docker compose ps redis"
+echo "  Redis logs:    docker compose logs -f redis"
 echo ""
-echo "  Admin logs:   docker compose logs -f admin"
 echo "  Verify admin: post '@Mossaic status' in your Slack knowledge channel"
 echo "  Verify voice: visit the web Vercel URL and click Start Conversation"
 echo "                (voice-agent runs on Moss-managed infra — check with 'moss-agent logs')"

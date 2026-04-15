@@ -320,10 +320,16 @@ vercel --prod
 ## Step 6 — Deploy admin to a droplet via argus
 
 **Goal.** Spin up a DigitalOcean droplet, install Docker + Node, clone
-mossaic, decrypt `.env.enc` with your age key, and boot **two
-services**: admin (OpenClaw gateway on Slack) and Redis (session +
-rate-limit backend for admin). The voice agent is already running on
-Moss-managed infra from Step 4, so it is not part of this step.
+mossaic, decrypt `.env.enc` with your age key, install OpenClaw host-
+level via npm, and start admin as a **systemd service** (`mossaic-admin`)
+with Redis running alongside as a sidecar container. The voice agent is
+already running on Moss-managed infra from Step 4, so it is not part of
+this step.
+
+This matches the pattern used by `diabhey/mosaic/deploy/bootstrap.sh` —
+OpenClaw on the host, Redis in a container, systemd for the gateway
+lifecycle. There are no production Docker images for admin, web, or
+voice-agent — `docker-compose.yml` only defines the Redis sidecar.
 
 ```bash
 # 1. Make sure argus sees mossaic
@@ -342,48 +348,74 @@ In the argus TUI:
 2. **Client:** pick `mossaic` from the list. argus pre-selects the
    `main` branch (via `default_branch` in `clients.json`).
 3. **Region:** pick one close to your Slack users (e.g. `nyc3`, `ams3`).
-4. **Size:** `s-1vcpu-2gb` is enough now that the voice-agent is off
-   the droplet — the admin image build peaks around 1.5 GB RAM, so
-   1 GB RAM droplets OOM during `pnpm install`. Keep 2 GB.
+4. **Size:** `s-1vcpu-2gb`. The host-level `npm install` of OpenClaw +
+   per-extension `pnpm install` peaks around 800 MB, so 1 GB RAM is
+   tight on first boot. 2 GB is comfortable.
 5. **Image:** Ubuntu 24.04 LTS.
 6. **SSH key:** pick your DO SSH key.
 7. **Local SSH key:** pick the matching local private key.
-8. **Packages:** leave the defaults (Docker, Node 22, gh, OpenClaw,
-   Starship, shell-kit).
+8. **Packages:** leave **Docker** and **Node 22** checked (both are
+   load-bearing — Docker runs the Redis sidecar, Node 22 hosts the
+   OpenClaw process). `gh`, `Starship`, `shell-kit` are optional
+   shell QoL. You can **uncheck** `OpenClaw` — argus's "OpenClaw"
+   package just clones the client repo and runs its bootstrap, which
+   mossaic does via `scripts/bootstrap.sh` anyway.
 9. Confirm and watch the log pane.
 
 argus will:
+
 1. Provision the droplet (~60 sec).
 2. Run `scripts/setup-remote.sh` as root: install system packages,
-   create user `ab`, install Docker, clone `diabhey/mossaic` into
-   `/opt/openclaw/repo`, write your age key to
+   create user `ab`, install Docker + Node 22, clone
+   `diabhey/mossaic` into `/opt/openclaw/repo`, write your age key to
    `~/.config/oc-secrets/age-key.txt`.
 3. Run `./scripts/bootstrap.sh --age-key ~/.config/oc-secrets/age-key.txt --client mossaic`
    as `ab`, which installs sops/age, decrypts `.env.enc` → `.env`,
-   and runs `docker compose up -d admin redis`. Two services, one
-   invocation. The voice-agent surface is Moss-managed (Step 4) and
-   never touches this droplet.
+   then:
+   - Sets up a user-local npm prefix at `~/.npm-global/`
+   - `npm install -g openclaw` (pinned to whatever's current on npm)
+   - `npm install -g pnpm@9.15.9`
+   - `pnpm install --prod --frozen-lockfile` per directory under
+     `admin/extensions/*/`
+   - `docker compose up -d redis` (sidecar, bound to 127.0.0.1:6379)
+   - Waits ≤60s for redis to respond to PING
+   - Copies `scripts/mossaic-admin.service` to `/etc/systemd/system/`
+   - `systemctl daemon-reload && systemctl enable --now mossaic-admin`
+   - Tails the journal for 3s and reports whether the unit is active
+
+The voice-agent surface is Moss-managed (Step 4) and never touches
+this droplet.
 
 **Verify (from the argus log pane, then via SSH):**
 
-The log pane should stream these markers:
-```
+The log pane should stream these markers in order:
+
+```text
 ##STEP:remote_system_updated##
 ##STEP:remote_docker_installed##
+##STEP:remote_node_installed##
+##STEP:docker_ready##
+##STEP:sops_age_installed##
+##STEP:age_key_configured##
 ##STEP:repo_synced##
 ##STEP:secrets_decrypted##
+##STEP:extensions_installed##
+##STEP:redis_started##
 ##STEP:services_started##
+##STEP:done##
 ```
 
 Then SSH into the droplet from argus (SSH hotkey) and:
+
 ```bash
-cd /opt/openclaw/repo
-docker compose ps admin redis    # both should be "running"
-docker compose logs -f admin | head -30
+systemctl status mossaic-admin    # should show "active (running)"
+docker compose ps redis           # should show "healthy"
+journalctl -u mossaic-admin -n 30 --no-pager
 ```
 
-Admin should show:
-```
+The admin journal should show:
+
+```text
 [moss-knowledge] registered (project: proj_..., index: ..., ...)
 [moss-knowledge] service started (project: proj_..., ...)
 [moss-knowledge] index "mossaic" loaded into memory
@@ -394,17 +426,44 @@ Slack socket-mode connection established
 health from your laptop with `moss-agent logs`, not from the droplet.)
 
 **If it fails:**
+
 - `no age key provided` → argus didn't forward the key. Check that
   `AGE_SECRET_KEY` is exported in your local shell before running
   argus, or that `~/.config/sops/age/keys.txt` exists.
 - `.env.enc not found` → you didn't push the encrypted file in Step
-  2. `cd ~/code/diabhey/mossaic && ls .env.enc && git push` and
-  SSH back into the droplet, `cd /opt/openclaw/repo && git pull && ./scripts/bootstrap.sh ...`.
-- `moss-knowledge: registered` never appears → check
-  `docker compose logs admin | grep -i error`. Most likely the
-  `MOSS_PROJECT_KEY` is wrong in the decrypted `.env`, or the
-  `extensions/moss-knowledge/pnpm-lock.yaml` produced a network
-  error at build time. Re-run `docker compose build admin --no-cache`.
+  2. `cd ~/code/diabhey/mossaic && ls .env.enc && git push`, then
+  SSH back into the droplet: `cd /opt/openclaw/repo && git pull && ./scripts/bootstrap.sh --age-key ~/.config/oc-secrets/age-key.txt --client mossaic`.
+- `mossaic-admin.service: not active` → `journalctl -u mossaic-admin
+  -n 100 --no-pager` and look for the crash reason. Most common
+  causes: `MOSS_PROJECT_KEY` is wrong in the decrypted `.env`
+  (plugin load fails), or redis hadn't finished warming up when
+  systemd first tried to start admin (systemd's `Restart=on-failure`
+  will retry automatically — wait 10s and re-check).
+- `npm install -g openclaw` hangs or 404s → network egress is
+  blocked, or npm's registry is unreachable. Rerun with
+  `npm config set registry https://registry.npmjs.org/` explicitly.
+- Redis container unhealthy → `docker compose logs redis` and check
+  for permission errors on the `redis-data` volume (common if the
+  droplet was snapshotted partway through a previous boot).
+- Config changes not picked up after `git pull` → you need to
+  restart the systemd unit: `sudo systemctl restart mossaic-admin`.
+  The unit reads `openclaw.config.json5` from the repo on start —
+  restart is the only way to reload it.
+
+**Re-deploying after a code push.** SSH back in and run:
+
+```bash
+cd /opt/openclaw/repo
+git pull
+./scripts/bootstrap.sh \
+  --age-key ~/.config/oc-secrets/age-key.txt \
+  --client mossaic
+```
+
+bootstrap.sh is idempotent — already-installed OpenClaw/pnpm get
+skipped, extensions reinstall against the pulled lockfiles, redis
+stays up, and the systemd unit restarts at the end to pick up config
+changes.
 
 ---
 
@@ -454,13 +513,15 @@ health from your laptop with `moss-agent logs`, not from the droplet.)
 
 **If it fails:** Open `docs/deploy.md` → Troubleshooting section.
 Common causes:
+
 - Voice widget silent → Step 4 `moss-agent deploy` didn't finish
   or the worker isn't registered. `moss-agent logs` from
   `voice-agent/` and look for `registered worker`.
 - Alpha Slider returns 500 → `MOSS_PROJECT_KEY` missing in Vercel env.
 - `@Mossaic` doesn't respond → Slack bot isn't in the channel,
-  `SLACK_KNOWLEDGE_CHANNEL_ID` is wrong, or admin container isn't
-  running on the droplet.
+  `SLACK_KNOWLEDGE_CHANNEL_ID` is wrong, or the `mossaic-admin`
+  systemd service isn't running on the droplet (check
+  `systemctl status mossaic-admin` over SSH).
 
 ---
 
@@ -475,10 +536,11 @@ set in `ADMIN_LLM_MODEL`.
 
 ### Post-launch hygiene
 
-- **Monitor.** `docker compose logs -f admin` on the droplet;
-  `moss-agent logs` (from `voice-agent/`, or anywhere the CLI is
-  installed and logged in) for the voice agent; Vercel dashboard
-  for web/.
+- **Monitor.** `journalctl -u mossaic-admin -f` on the droplet for
+  the admin gateway; `docker compose logs -f redis` for the redis
+  sidecar; `moss-agent logs` (from `voice-agent/`, or anywhere the
+  CLI is installed and logged in) for the voice agent; Vercel
+  dashboard for web/.
 - **Rotate.** Anthropic/Moss/Slack tokens every 90 days. Re-encrypt
   `.env` → `.env.enc` → push → re-run `./scripts/bootstrap.sh` on
   the droplet.
