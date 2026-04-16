@@ -59,8 +59,7 @@
             "moss_job_status",
             "moss_delete",
             "neon_sql",
-            "web_fetch",
-            "read_pdf"
+            "web_fetch"
           ],
           "deny": ["exec", "browser", "canvas"]
         },
