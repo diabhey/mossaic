@@ -9,10 +9,13 @@ Type=simple
 User=ab
 Group=ab
 
-# Run from the repo's admin/ directory so relative plugin paths in
-# admin/openclaw.config.json5 (e.g. "./extensions/moss-knowledge")
-# resolve correctly without a dual-config split.
-WorkingDirectory=/opt/openclaw/repo/admin
+# OpenClaw reads config from $HOME/.openclaw/openclaw.json — no CLI
+# flag to override. bootstrap.sh materializes the config at that
+# path, plus a workspace/ with extensions + agents symlinked from
+# the repo. Mirrors the mosaic deploy pattern
+# (diabhey/mosaic/deploy/openclaw-gateway.service).
+WorkingDirectory=/opt/openclaw/data
+Environment=HOME=/opt/openclaw/data
 
 # Secrets come from the sops-decrypted .env at the repo root. The
 # bootstrap script ensures this file exists before `systemctl enable`.
@@ -20,17 +23,16 @@ EnvironmentFile=/opt/openclaw/repo/.env
 Environment=NODE_ENV=production
 Environment=NODE_OPTIONS=--max-old-space-size=2048
 
-# Absolute path to the openclaw binary installed by bootstrap.sh via
-# the ab user's ~/.npm-global prefix. Systemd units don't inherit an
-# interactive shell PATH, so absolute paths are required here.
-ExecStart=/home/ab/.npm-global/bin/openclaw start --config /opt/openclaw/repo/admin/openclaw.config.json5
+# `openclaw gateway` is the native runtime entry point; `--bind lan
+# --port 18789` exposes the ACP endpoint on the LAN interface.
+# Slack reaches the bot via Socket Mode, so no inbound port is
+# required for Slack itself.
+ExecStart=/home/ab/.npm-global/bin/openclaw gateway --bind lan --port 18789
 
 Restart=on-failure
 RestartSec=5
 LimitNOFILE=65536
 
-# Redirect stdout/stderr to the systemd journal so logs are accessible
-# via `journalctl -u mossaic-admin -f`.
 StandardOutput=journal
 StandardError=journal
 

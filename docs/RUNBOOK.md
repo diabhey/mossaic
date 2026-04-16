@@ -450,10 +450,12 @@ health from your laptop with `moss-agent logs`, not from the droplet.)
 - Redis container unhealthy → `docker compose logs redis` and check
   for permission errors on the `redis-data` volume (common if the
   droplet was snapshotted partway through a previous boot).
-- Config changes not picked up after `git pull` → you need to
-  restart the systemd unit: `sudo systemctl restart mossaic-admin`.
-  The unit reads `openclaw.config.json5` from the repo on start —
-  restart is the only way to reload it.
+- Config changes not picked up after `git pull` → re-run
+  `./scripts/bootstrap.sh --age-key ...` so the bootstrap re-copies
+  `admin/openclaw.config.json` to `/opt/openclaw/data/.openclaw/openclaw.json`
+  (OpenClaw reads the config from `$HOME/.openclaw/`, not directly
+  from the repo). `systemctl restart mossaic-admin` alone reloads
+  the config but doesn't pick up repo edits.
 
 **Re-deploying after a code push.** SSH back in and run:
 

@@ -91,7 +91,7 @@ This is the architectural version of the Alpha Slider argument: Moss exposes the
 The admin workflows — index a doc, query the index, chunk text, monitor jobs, inspect health — are exactly the kind of tools OpenClaw exists to expose. Rather than building a bespoke admin UI, Mossaic wires those tools into an OpenClaw gateway that speaks Slack over Socket Mode. The result:
 
 - Every employee is a knowledge operator with **zero custom UI**.
-- New tools (say, "reingest all docs tagged `api-v2`") are just another line in `openclaw.config.json5`.
+- New tools (say, "reingest all docs tagged `api-v2`") are just another line in `openclaw.config.json`.
 - The agent persona lives in `SOUL.md` and is edited in prose, not code.
 - Distributed tracing (`opik-openclaw`), rate limiting, Redis sessions, and health reporting are off-the-shelf extensions — exactly the "production extensions" mentioned in the one-pager.
 

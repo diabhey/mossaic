@@ -1,0 +1,155 @@
+{
+  "acp": {
+    "enabled": true,
+    "defaultAgent": "concierge",
+    "maxConcurrentSessions": 50,
+    "runtime": {
+      "ttlMinutes": 5
+    }
+  },
+  "channels": {
+    "slack": {
+      "enabled": true,
+      "mode": "socket",
+      "appToken": "${SLACK_APP_TOKEN}",
+      "botToken": "${SLACK_BOT_TOKEN}",
+      "dmPolicy": "open",
+      "groupPolicy": "allowlist",
+      "channels": {
+        "${SLACK_KNOWLEDGE_CHANNEL_ID}": {
+          "name": "knowledge-mgmt"
+        }
+      },
+      "capabilities": {
+        "interactiveReplies": true
+      }
+    }
+  },
+  "agents": {
+    "defaults": {
+      "model": {
+        "primary": "${ADMIN_LLM_MODEL}"
+      },
+      "workspace": "/opt/openclaw/repo/admin",
+      "compaction": {
+        "mode": "safeguard"
+      },
+      "maxConcurrent": 4
+    },
+    "list": [
+      {
+        "id": "concierge",
+        "default": true,
+        "name": "Mossaic Admin",
+        "workspace": "/opt/openclaw/repo/admin/agents/concierge",
+        "skills": ["moss-knowledge"],
+        "identity": {
+          "name": "Mossaic Admin"
+        },
+        "tools": {
+          "allow": [
+            "moss_query",
+            "moss_index",
+            "moss_status",
+            "moss_get_docs",
+            "moss_get_index",
+            "moss_job_status",
+            "moss_delete",
+            "neon_sql",
+            "web_fetch",
+            "read_pdf"
+          ],
+          "deny": ["exec", "browser", "canvas"]
+        },
+        "runtime": {
+          "type": "embedded"
+        }
+      }
+    ]
+  },
+  "tools": {
+    "profile": "full"
+  },
+  "messages": {
+    "ackReactionScope": "group-mentions"
+  },
+  "session": {
+    "dmScope": "per-channel-peer"
+  },
+  "plugins": {
+    "allow": [
+      "moss-knowledge",
+      "neon-sql",
+      "redis-session-adapter",
+      "rate-limiter",
+      "health-reporter",
+      "opik-openclaw"
+    ],
+    "load": {
+      "paths": [
+        "/opt/openclaw/repo/admin/extensions/moss-knowledge",
+        "/opt/openclaw/repo/admin/extensions/neon-sql",
+        "/opt/openclaw/repo/admin/extensions/redis-session-adapter",
+        "/opt/openclaw/repo/admin/extensions/rate-limiter",
+        "/opt/openclaw/repo/admin/extensions/health-reporter",
+        "/opt/openclaw/repo/admin/extensions/opik-openclaw"
+      ]
+    },
+    "entries": {
+      "moss-knowledge": {
+        "enabled": true,
+        "config": {
+          "projectId": "${MOSS_PROJECT_ID}",
+          "projectKey": "${MOSS_PROJECT_KEY}",
+          "indexName": "${MOSS_INDEX_NAME}",
+          "modelId": "moss-minilm",
+          "searchMode": "default",
+          "alwaysRetrieve": false,
+          "autoIndex": false,
+          "autoLoadIndex": true,
+          "scoreThreshold": 0.3,
+          "adaptiveThreshold": true,
+          "chunkSize": 400,
+          "chunkOverlap": 0.1,
+          "cachePath": "/opt/openclaw/data/.moss-cache"
+        }
+      },
+      "neon-sql": {
+        "enabled": true,
+        "config": {
+          "connectionString": "${DATABASE_URL}"
+        }
+      },
+      "redis-session-adapter": {
+        "enabled": true,
+        "config": {
+          "redisUrl": "${REDIS_URL}",
+          "lockTtlMs": 30000,
+          "sessionTtlDays": 7
+        }
+      },
+      "rate-limiter": {
+        "enabled": true,
+        "config": {
+          "redisUrl": "${REDIS_URL}",
+          "maxRequestsPerMinute": 30
+        }
+      },
+      "health-reporter": {
+        "enabled": true,
+        "config": {
+          "redisUrl": "${REDIS_URL}",
+          "heartbeatIntervalMs": 15000
+        }
+      },
+      "opik-openclaw": {
+        "enabled": false,
+        "config": {
+          "apiKey": "${OPIK_API_KEY}",
+          "baseUrl": "${OPIK_BASE_URL}",
+          "projectName": "mossaic"
+        }
+      }
+    }
+  }
+}

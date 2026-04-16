@@ -268,7 +268,23 @@ for ext in "${REPO_DIR}"/admin/extensions/*/; do
 done
 echo "##STEP:extensions_installed##"
 
-# ── 6f. Start Redis container. Admin will connect via 127.0.0.1:6379
+# ── 6f. Materialize OpenClaw's $HOME/.openclaw layout. The CLI has no
+#        --config flag; it reads $HOME/.openclaw/openclaw.json and
+#        resolves plugin/agent paths from that file. Mirror mosaic's
+#        deploy (diabhey/mosaic/deploy/bootstrap.sh): stand up a
+#        dedicated data dir under /opt/openclaw/data, copy the config
+#        into it, and symlink extensions + agents so workspace-relative
+#        lookups also resolve.
+echo "  Provisioning OpenClaw home at /opt/openclaw/data..."
+OPENCLAW_HOME="${DEPLOY_DIR}/data"
+sudo mkdir -p "${OPENCLAW_HOME}/.openclaw/workspace"
+sudo cp "${REPO_DIR}/admin/openclaw.config.json" "${OPENCLAW_HOME}/.openclaw/openclaw.json"
+sudo ln -sfn "${REPO_DIR}/admin/extensions" "${OPENCLAW_HOME}/.openclaw/workspace/extensions"
+sudo ln -sfn "${REPO_DIR}/admin/agents"     "${OPENCLAW_HOME}/.openclaw/workspace/agents"
+sudo chown -R ab:ab "${OPENCLAW_HOME}"
+echo "##STEP:openclaw_home_provisioned##"
+
+# ── 6g. Start Redis container. Admin will connect via 127.0.0.1:6379
 #        because docker-compose.yml binds the redis port on the host.
 echo "  Starting Redis container..."
 docker compose pull redis || true
@@ -290,7 +306,7 @@ for i in {1..30}; do
 done
 echo "##STEP:redis_started##"
 
-# ── 6g. Install and start the systemd unit. Unit file is checked into
+# ── 6h. Install and start the systemd unit. Unit file is checked into
 #        the repo at scripts/mossaic-admin.service — copy it verbatim.
 echo "  Installing systemd service..."
 sudo cp "${REPO_DIR}/scripts/mossaic-admin.service" /etc/systemd/system/mossaic-admin.service

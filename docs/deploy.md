@@ -284,7 +284,7 @@ git pull
   container is already running.
 - The systemd unit file is re-copied and `systemctl enable --now`
   runs again, which restarts the service and picks up any changes to
-  `admin/openclaw.config.json5` or the extensions. This is the
+  `admin/openclaw.config.json` or the extensions. This is the
   intended path for config-only changes: `git pull` →
   `./scripts/bootstrap.sh ...` → restart happens automatically.
 
@@ -328,11 +328,14 @@ git clone https://github.com/diabhey/mossaic.git /opt/openclaw/repo
 cd /opt/openclaw/repo
 ```
 
-The path `/opt/openclaw/repo` matches argus's convention and is
-referenced as-is inside `scripts/mossaic-admin.service`
-(`WorkingDirectory=/opt/openclaw/repo/admin`). If you want to use a
-different path, edit the unit file's `WorkingDirectory`,
-`EnvironmentFile`, and `ExecStart` lines before running bootstrap.
+The path `/opt/openclaw/repo` matches argus's convention. The admin
+gateway runs with `HOME=/opt/openclaw/data` (see
+`scripts/mossaic-admin.service`); `bootstrap.sh` materializes
+`/opt/openclaw/data/.openclaw/openclaw.json` (copied from
+`admin/openclaw.config.json`) plus a `workspace/` directory with
+`extensions/` and `agents/` symlinked back to the repo. If you want a
+different repo path, edit the unit file's `EnvironmentFile` line and
+the symlink targets in `bootstrap.sh` before running it.
 
 ### 2. Populate `.env`
 

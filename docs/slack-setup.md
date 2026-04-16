@@ -58,13 +58,13 @@ Socket Mode needs an *App-Level Token* in addition to the bot token.
 5. Click **Generate** and copy the token. It starts with `xapp-`.
 6. Drop it into `.env` as `SLACK_APP_TOKEN`.
 
-This is the token `openclaw.config.json5` reads as `${SLACK_APP_TOKEN}`
+This is the token `openclaw.config.json` reads as `${SLACK_APP_TOKEN}`
 to open the Socket Mode connection.
 
 ## 4. Create / pick the knowledge channel and grab its ID
 
 Mossaic's admin gateway only answers in channels listed in
-`openclaw.config.json5` → `channels.slack.channels`. By default that
+`openclaw.config.json` → `channels.slack.channels`. By default that
 list is keyed off `${SLACK_KNOWLEDGE_CHANNEL_ID}`, which means *one*
 channel until you add more.
 
@@ -75,21 +75,21 @@ channel until you add more.
 4. Copy that ID into `.env` as `SLACK_KNOWLEDGE_CHANNEL_ID`.
 
 If you want to allowlist more channels later, copy the `"${SLACK_...}"`
-entry in `admin/openclaw.config.json5` → `channels.slack.channels`
+entry in `admin/openclaw.config.json` → `channels.slack.channels`
 and add them as additional keys. The gateway reloads the config on
 restart.
 
 ## 5. Boot the admin surface
 
-With all three Slack values plus the Moss + Anthropic + Neon + Redis
-values in `.env`, you're ready to run the admin gateway:
-
-```bash
-# Local dev, from the repo root
-cd admin
-pnpm -C extensions/moss-knowledge install    # once per checkout
-openclaw --config openclaw.config.json5
-```
+With all three Slack values plus the Moss + LLM + Neon + Redis
+values in `.env`, the admin surface is ready to run. OpenClaw reads
+its config from `$HOME/.openclaw/openclaw.json` (no `--config` flag),
+and the committed `admin/openclaw.config.json` hard-codes production
+paths under `/opt/openclaw/repo/...`, so the supported way to run it
+is via `./scripts/bootstrap.sh` on a droplet (see
+[`docs/deploy.md`](./deploy.md) for the manual and argus paths). The
+bootstrap materializes the `$HOME/.openclaw/` layout and starts the
+systemd unit.
 
 Or, if you've already run `scripts/bootstrap.sh` on a droplet, the
 admin gateway is already live as the `mossaic-admin` systemd service:
@@ -124,7 +124,7 @@ A quick tour of what the concierge can do from Slack:
 | `@Mossaic how many queries this week?` | `neon_sql` | Runs read-only SQL against Neon |
 | `@Mossaic what's in index mossaic?` | `moss_get_index` | Shows doc count, model, timestamps |
 
-The full list of allowed tools lives in `admin/openclaw.config.json5`
+The full list of allowed tools lives in `admin/openclaw.config.json`
 → `agents.list[0].tools.allow`.
 
 ---
@@ -158,7 +158,7 @@ ADMIN_LLM_MODEL=ollama:llama3.1:70b
 OLLAMA_BASE_URL=http://host.docker.internal:11434
 ```
 
-The config line in `admin/openclaw.config.json5` is
+The config line in `admin/openclaw.config.json` is
 `model: { primary: "${ADMIN_LLM_MODEL}" }` — no other admin file
 mentions a specific provider. Restart the gateway
 (`sudo systemctl restart mossaic-admin` on the droplet, or re-run
@@ -198,7 +198,7 @@ Information**.
 
 **Rate limit errors.** OpenClaw's `rate-limiter` extension is on by
 default (`maxRequestsPerMinute: 30`). Bump it in
-`openclaw.config.json5` if your workspace is busy.
+`openclaw.config.json` if your workspace is busy.
 
 **I want the bot to also answer DMs.** It already does — the
 manifest includes `message.im` and the config's `dmPolicy: "open"`
