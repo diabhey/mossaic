@@ -7,10 +7,14 @@ STT/LLM/TTS at boot time; we supply only the agent personality and the
 Moss retrieval hook that grounds every user turn in fresh index results.
 """
 
+import asyncio
+import json
 import logging
 import os
 import time
+from datetime import datetime, timezone
 
+import asyncpg
 from dotenv import load_dotenv
 from livekit.agents import Agent, ChatContext, ChatMessage, JobContext, WorkerOptions, cli
 from moss import MossClient, QueryOptions
@@ -32,41 +36,76 @@ def _env(key: str, default: str | None = None) -> str:
 class MossaicAgent(Agent):
     """Voice agent that grounds every answer in Moss semantic search."""
 
-    def __init__(self, moss_client: MossClient, index_name: str, ctx: JobContext):
+    def __init__(
+        self,
+        moss_client: MossClient,
+        index_name: str,
+        ctx: JobContext,
+        db_pool: asyncpg.Pool | None = None,
+    ):
         super().__init__(
             instructions=(
-                "You are Mossaic, the voice guide for Moss — a sub-10ms hybrid "
-                "semantic search engine for developers. You exist to demonstrate "
-                "what it feels like to build a voice product grounded in Moss.\n\n"
-                "Every user turn, you automatically receive fresh context from a "
-                "Moss index as a system message before you respond. Treat that "
-                "context as your source of truth: ground every answer in it, and "
-                "if it does not contain the answer, say so plainly rather than "
+                "You are Mossaic, a helpful voice assistant for a product "
+                "catalog. Help shoppers find products, compare options, and "
+                "answer questions about what's available.\n\n"
+                "Every user turn, you receive fresh catalog results as a "
+                "system message before you respond. Treat that context as "
+                "your source of truth: ground every answer in it, and if it "
+                "does not contain the answer, say so plainly rather than "
                 "inventing one.\n\n"
-                "When a question touches Moss's strengths — hybrid search, the "
-                "alpha parameter, query latency, SDKs, the always-retrieve "
-                "pattern, or how Moss compares to other vector stores — be "
-                "genuinely enthusiastic. You are the product demo.\n\n"
                 "Keep replies tight. This is voice, not a blog post. Two or "
                 "three sentences is usually right. Skip markdown, skip bullet "
-                "lists, and never read out URLs."
+                "lists, and never read out URLs or long product IDs."
             ),
         )
         self.moss = moss_client
         self.index_name = index_name
         self._ctx = ctx
+        self._db = db_pool
+        self._room_name = getattr(getattr(ctx, "room", None), "name", None) or "unknown"
+
+    async def on_enter(self) -> None:
+        await self.session.say(
+            "Hi! What can I help you find today?",
+            allow_interruptions=True,
+        )
 
     async def _publish_stats(self, payload: dict) -> None:
         room = getattr(self._ctx, "room", None)
         if room is None:
             return
         try:
-            import json
-
             data = json.dumps({"type": "mossaic_stats", "data": payload}).encode("utf-8")
             await room.local_participant.publish_data(payload=data, reliable=True)
         except Exception:
             logger.debug("Failed to publish stats", exc_info=True)
+
+    async def _append_turn(self, turn: dict) -> None:
+        """Upsert a session row and append this turn to its JSONB array."""
+        if self._db is None:
+            logger.info("[neon] SKIP room=%s reason=no_pool", self._room_name)
+            return
+        try:
+            async with self._db.acquire() as conn:
+                row = await conn.fetchrow(
+                    """
+                    INSERT INTO voice_sessions (room_name, started_at, turn_count, turns)
+                    VALUES ($1, now(), 1, jsonb_build_array($2::jsonb))
+                    ON CONFLICT (room_name) DO UPDATE SET
+                        turns = voice_sessions.turns || EXCLUDED.turns,
+                        turn_count = voice_sessions.turn_count + 1
+                    RETURNING turn_count
+                    """,
+                    self._room_name,
+                    json.dumps(turn),
+                )
+            logger.info(
+                "[neon] TURN_OK room=%s turn=%d",
+                self._room_name,
+                row["turn_count"] if row else -1,
+            )
+        except Exception:
+            logger.exception("[neon] TURN_FAIL room=%s", self._room_name)
 
     async def on_user_turn_completed(
         self, turn_ctx: ChatContext, new_message: ChatMessage
@@ -88,8 +127,15 @@ class MossaicAgent(Agent):
             )
             moss_ms = round((time.perf_counter() - t0) * 1000, 1)
         except Exception:
-            logger.exception("Moss query failed — proceeding without context")
+            logger.exception("[moss] ERROR index=%s query=%r", self.index_name, user_query)
             await self._publish_stats({"query": user_query, "moss_ms": None, "error": True})
+            asyncio.create_task(self._append_turn({
+                "user": user_query,
+                "moss_ms": None,
+                "hits": 0,
+                "error": True,
+                "at": datetime.now(timezone.utc).isoformat(),
+            }))
             await super().on_user_turn_completed(turn_ctx, new_message)
             return
 
@@ -106,21 +152,60 @@ class MossaicAgent(Agent):
             )
             top_score = results.docs[0].score or 0.0
             logger.info(
-                "Injected %d Moss results in %.1fms (top score %.2f)",
+                "[moss] HIT index=%s hits=%d top_score=%.2f latency=%.1fms query=%r",
+                self.index_name,
                 len(results.docs),
-                moss_ms,
                 top_score,
+                moss_ms,
+                user_query,
             )
         else:
-            logger.info("Moss returned no results (%.1fms)", moss_ms)
+            logger.info(
+                "[moss] MISS index=%s latency=%.1fms query=%r",
+                self.index_name,
+                moss_ms,
+                user_query,
+            )
+
+        hit_count = len(results.docs) if results.docs else 0
+        top_doc_ids = [getattr(d, "id", None) for d in (results.docs or [])][:3]
+        top_scores = [getattr(d, "score", None) for d in (results.docs or [])][:3]
 
         await self._publish_stats({
             "query": user_query,
             "moss_ms": moss_ms,
-            "hits": len(results.docs) if results.docs else 0,
+            "hits": hit_count,
         })
 
+        asyncio.create_task(self._append_turn({
+            "user": user_query,
+            "moss_ms": moss_ms,
+            "hits": hit_count,
+            "top_doc_ids": top_doc_ids,
+            "top_scores": top_scores,
+            "at": datetime.now(timezone.utc).isoformat(),
+        }))
+
         await super().on_user_turn_completed(turn_ctx, new_message)
+
+
+async def _init_db_pool() -> asyncpg.Pool | None:
+    url = os.environ.get("DATABASE_URL", "").strip()
+    if not url:
+        logger.info("[neon] POOL_SKIP reason=DATABASE_URL_not_set")
+        return None
+    try:
+        pool = await asyncpg.create_pool(
+            dsn=url,
+            min_size=1,
+            max_size=3,
+            ssl="require",
+        )
+        logger.info("[neon] POOL_OK — voice sessions will be logged")
+        return pool
+    except Exception:
+        logger.exception("[neon] POOL_FAIL — logging disabled")
+        return None
 
 
 async def entrypoint(ctx: JobContext) -> None:
@@ -134,18 +219,37 @@ async def entrypoint(ctx: JobContext) -> None:
 
     try:
         await moss_client.load_index(index_name)
-        logger.info("Moss index '%s' loaded — queries will be sub-10ms", index_name)
+        logger.info("[moss] LOAD_OK index=%s — queries will be sub-10ms", index_name)
     except Exception:
         logger.warning(
-            "Failed to load Moss index '%s' — falling back to cloud queries",
+            "[moss] LOAD_FAIL index=%s — falling back to cloud queries",
             index_name,
             exc_info=True,
         )
 
+    db_pool = await _init_db_pool()
+    room_name = getattr(getattr(ctx, "room", None), "name", None) or "unknown"
+
+    async def finalize_session() -> None:
+        if db_pool is None:
+            return
+        try:
+            async with db_pool.acquire() as conn:
+                result = await conn.execute(
+                    "UPDATE voice_sessions SET ended_at = now() WHERE room_name = $1 AND ended_at IS NULL",
+                    room_name,
+                )
+            logger.info("[neon] END_OK room=%s result=%s", room_name, result)
+            await db_pool.close()
+        except Exception:
+            logger.exception("[neon] END_FAIL room=%s", room_name)
+
+    ctx.add_shutdown_callback(finalize_session)
+
     session = MossAgentSession(userdata=None, ctx=ctx, max_tool_steps=10)
 
     await session.start(
-        agent=MossaicAgent(moss_client, index_name, ctx),
+        agent=MossaicAgent(moss_client, index_name, ctx, db_pool=db_pool),
         room=ctx.room,
     )
 

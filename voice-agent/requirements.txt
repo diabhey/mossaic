@@ -26,6 +26,8 @@ anyio==4.13.0
     #   httpx
     #   openai
     #   watchfiles
+asyncpg==0.31.0
+    # via mossaic-voice-agent
 attrs==26.1.0
     # via aiohttp
 av==17.0.0
