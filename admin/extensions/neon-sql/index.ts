@@ -45,10 +45,9 @@ const neonSqlPlugin = {
       label: "Neon SQL",
       description:
         "Execute a read-only SQL query against the Neon serverless Postgres database. " +
-        "Use this to query structured data: games, wishlists, user preferences, pricing, " +
-        "sessions, and analytics. Only SELECT statements are allowed. " +
-        "Tables: games (title, price, genres, tags, rating, release_date), " +
-        "users, wishlists, sessions, transcripts, request_log, user_preferences.",
+        "Only SELECT statements are allowed. " +
+        "Tables: voice_sessions (room_name, started_at, ended_at, turn_count, " +
+        "turns jsonb — per-turn user/moss_ms/hits log).",
       parameters: Type.Object({
         query: Type.String({ description: "SQL SELECT query to execute" }),
         params: Type.Optional(

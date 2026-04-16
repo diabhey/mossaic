@@ -108,7 +108,6 @@
       "neon-sql",
       "redis-session-adapter",
       "rate-limiter",
-      "analytics",
       "health-reporter",
       "opik-openclaw",
     ],
@@ -118,7 +117,6 @@
         "./extensions/neon-sql",
         "./extensions/redis-session-adapter",
         "./extensions/rate-limiter",
-        "./extensions/analytics",
         "./extensions/health-reporter",
         "./extensions/opik-openclaw",
       ],
@@ -167,12 +165,6 @@
         config: {
           redisUrl: "${REDIS_URL}",
           maxRequestsPerMinute: 30,
-        },
-      },
-      "analytics": {
-        enabled: true,
-        config: {
-          neonDatabaseUrl: "${DATABASE_URL}",
         },
       },
       "health-reporter": {
