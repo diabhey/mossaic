@@ -32,7 +32,7 @@ flowchart LR
     end
 
     subgraph DO["DigitalOcean droplet"]
-        OC["admin/<br/>OpenClaw gateway"]
+        OC["admin/<br/>OpenClaw gateway<br/><br/>plugins:<br/>moss-knowledge<br/>neon-sql<br/>redis-session-adapter<br/>rate-limiter<br/>health-reporter"]
         Redis[("Redis")]
     end
 
@@ -44,12 +44,13 @@ flowchart LR
     MossVoice <--> VA
     Web --> MossIndex
     VA --> MossIndex
+    VA -->|"write<br/>voice_sessions"| Neon
 
     Employee --> Slack
     Slack <--> OC
     OC --> MossIndex
     OC --> Redis
-    OC --> Neon
+    OC -->|"read-only"| Neon
 
     classDef moss fill:#0f3d2e,color:#fff,stroke:#2bbc8a,stroke-width:2px
     class MossIndex,MossVoice moss
@@ -60,10 +61,10 @@ flowchart LR
 | Surface | Tech | Responsibility |
 |---|---|---|
 | `web/` | Next.js 16, React 19, Tailwind 4, `@livekit/components-react`, `@moss-dev/moss`, `@moss-tools/voice-server` | Landing page, voice widget, chat transcript, Alpha Slider playground, Moss-managed token-mint API route, Moss server action. Read-only Moss access. |
-| `voice-agent/` | Python 3.12, `moss-voice-agent-manager`, `moss` | Runs on the Moss voice runtime via `MossAgentSession` (drop-in for LiveKit `AgentSession`). STT/LLM/TTS are resolved from the Moss platform at boot. Intercepts every user turn via `on_user_turn_completed`, queries Moss unconditionally, injects top-k as a system message, lets the LLM answer. Publishes per-turn Moss latency to the browser over the data channel. |
-| `admin/` | OpenClaw, Slack Socket Mode, Anthropic Claude, `moss-knowledge` extension | Employee-facing concierge agent. Indexes documents, inspects jobs, runs analytics, monitors health. Full Moss read+write + Neon SQL. |
+| `voice-agent/` | Python 3.12, `moss-voice-agent-manager`, `moss`, `asyncpg` | Runs on the Moss voice runtime via `MossAgentSession` (drop-in for LiveKit `AgentSession`). STT/LLM/TTS are resolved from the Moss platform at boot. Intercepts every user turn via `on_user_turn_completed`, queries Moss unconditionally, injects top-k as a system message, lets the LLM answer. Publishes per-turn Moss latency to the browser over the data channel. Writes one row per session to Neon `voice_sessions` (room, started_at, turn_count, turns, ended_at) for analytics. |
+| `admin/` | OpenClaw, Slack Socket Mode, pluggable LLM (`ADMIN_LLM_MODEL`, default `openai/gpt-4o-mini`) | Employee-facing concierge agent. Full Moss read+write + Neon read. Loads five in-repo plugins from `admin/extensions/`: **`moss-knowledge`** (index/query/add-docs tools against the shared Moss index), **`neon-sql`** (read-only SQL against Neon), **`redis-session-adapter`** (distributed session state + lock coordination), **`rate-limiter`** (per-user throttle via Redis), **`health-reporter`** (heartbeat to Redis). `opik-openclaw` is present in the repo but disabled until OPIK creds land. |
 | Moss platform | `@moss-dev/moss` v1.0.0 / `moss` Python SDK, `moss-voice-agent-manager`, `@moss-tools/voice-server` | Single Moss project hosts both the hybrid index (BM25 + vector, tunable `alpha`) and the voice runtime (WebRTC + STT + LLM + TTS). One project ID, one key, no separate LiveKit/STT/LLM/TTS credentials. |
-| Neon Postgres | Serverless Postgres | Admin-only analytics store (queries, usage, feedback). Exposed through the `neon-sql` OpenClaw plugin. |
+| Neon Postgres | Serverless Postgres | Analytics store. Written by `voice-agent/` (one row per voice session via `asyncpg`) and read by `admin/` through the `neon-sql` OpenClaw plugin. The admin connection string is scoped to a read-only role. |
 | Redis | `redis-session-adapter`, `rate-limiter` | Distributed session state and per-user rate limits for the admin gateway. |
 
 ## Trust boundaries

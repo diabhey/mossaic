@@ -13,24 +13,25 @@ flowchart LR
     end
 
     subgraph DO["DigitalOcean droplet"]
-        OC["admin/<br/>OpenClaw gateway"]
+        OC["admin/<br/>OpenClaw gateway<br/><br/>plugins:<br/>moss-knowledge<br/>neon-sql<br/>redis-session-adapter<br/>rate-limiter<br/>health-reporter"]
         Redis[("Redis")]
     end
 
     Slack(["Slack"])
-    Neon[("Neon Postgres"):::external]
+    Neon[("Neon Postgres")]
 
     Customer --> Web
     Web <--> MossVoice
     MossVoice <--> VA
     Web --> MossIndex
     VA --> MossIndex
+    VA -->|"write<br/>voice_sessions"| Neon
 
     Employee --> Slack
     Slack <--> OC
     OC --> MossIndex
     OC --> Redis
-    OC --> Neon
+    OC -->|"read-only"| Neon
 
     classDef moss fill:#0f3d2e,color:#fff,stroke:#2bbc8a,stroke-width:2px
     class MossIndex,MossVoice moss
