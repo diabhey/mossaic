@@ -3,18 +3,13 @@
 Voice-first developer showcase for [Moss](https://moss.dev) semantic
 search, with an OpenClaw admin surface on Slack.
 
+**Live demo:** <https://mossaic-l1m5tx2ov-mossaic.vercel.app/>
+
 A customer on the landing page clicks one button, talks to the voice
-agent, and hears grounded answers retrieved from Moss in sub-10ms.
-An employee in Slack runs the same Moss index through the OpenClaw
+agent, and hears grounded answers retrieved from Moss in sub-10ms. An
+employee in Slack runs the same Moss index through an OpenClaw
 concierge — index docs, inspect jobs, run analytics — and anything
 they ship lands in the voice agent's next turn without a redeploy.
-
-## Launch
-
-**If you're deploying this for the first time, go straight to
-[`docs/RUNBOOK.md`](./docs/RUNBOOK.md).** Seven steps, ~60 minutes,
-zero prior knowledge assumed. Everything else in this README is
-background context.
 
 ## Architecture
 
@@ -25,20 +20,10 @@ Employee (Slack) ──► OpenClaw gateway ──► moss-knowledge  ───�
                                        └► neon-sql      ──► Neon Postgres
 ```
 
-Two trust surfaces, one shared Moss project:
-
-- **Public surface** — Next.js landing page with a Moss-managed
-  voice agent (`moss-voice-agent-manager`) and a hybrid-search
-  Alpha Slider. Token minting via `@moss-tools/voice-server`.
-  Read-only Moss access.
-- **Admin surface** — OpenClaw gateway on Slack (Socket Mode).
-  Employees index documents, manage knowledge, run analytics through
-  the `moss-knowledge` extension and `neon-sql` read-only plugin.
-  The concierge LLM is pluggable (Claude, OpenAI, Gemini, Groq, or a
-  local Ollama model — one env var: `ADMIN_LLM_MODEL`).
-
-See [`docs/system-design.md`](./docs/system-design.md) for the full
-architecture diagram and trust-boundary discussion.
+Two trust surfaces, one shared Moss project. Knowledge flows
+admin → Moss → public with no redeploy. See
+[`docs/system-design.md`](./docs/system-design.md) for the full
+diagram and trust-boundary discussion.
 
 ## Project layout
 
@@ -48,39 +33,72 @@ mossaic/
 ├── voice-agent/        # Python MossAgentSession + always-retrieve Moss hook
 ├── admin/              # OpenClaw gateway config + extensions (Slack Socket Mode)
 │   └── extensions/     #   moss-knowledge, neon-sql, rate-limiter, …
-├── scripts/            # bootstrap.sh (argus-compatible deploy entrypoint)
-├── docs/               # RUNBOOK, architecture, workflows, deploy, rationale
-├── .sops.yaml          # sops+age creation rules (canonical mosaic pattern)
-└── docker-compose.yml  # local dev + admin droplet compose file
+├── scripts/            # bootstrap.sh — self-contained admin deploy script
+├── docs/               # deploy, slack-setup, system-design
+├── .sops.yaml          # sops+age creation rules
+└── docker-compose.yml  # Redis sidecar for the admin droplet
 ```
+
+## Deploy
+
+Three surfaces, each ships independently. Full details in
+[`docs/deploy.md`](./docs/deploy.md).
+
+### web/ → Vercel
+
+```bash
+cd web && vercel --prod
+```
+
+Set `MOSS_PROJECT_ID`, `MOSS_PROJECT_KEY`, `MOSS_INDEX_NAME`,
+`MOSS_VOICE_AGENT_ID` in the Vercel project env.
+
+### voice-agent/ → Moss-managed infra
+
+```bash
+cd voice-agent
+cp .env.example .env && $EDITOR .env   # fill the four MOSS_* values
+uv tool install moss-agent-cli
+moss-agent deploy
+```
+
+### admin/ → your own VM
+
+One script handles everything from a bare Ubuntu/Debian host —
+Docker, Node 22, sops/age, OpenClaw, extensions, Redis sidecar,
+systemd unit. Works with or without argus.
+
+**With argus** (automated provisioning):
+
+1. Register mossaic in `~/.config/provision-do/openclaw-clients.json`
+   (see [`docs/deploy.md`](./docs/deploy.md) § "Admin — with argus").
+2. Run `argus`, pick `mossaic`, pick Docker + Node packages, let it
+   provision.
+
+**Without argus** (any Ubuntu/Debian host you already have):
+
+```bash
+# On your target host, as a user with passwordless sudo:
+sudo mkdir -p /opt/openclaw && sudo chown "$USER:$USER" /opt/openclaw
+git clone https://github.com/diabhey/mossaic.git /opt/openclaw/repo
+cd /opt/openclaw/repo
+./scripts/bootstrap.sh --age-key /path/to/age-key.txt
+```
+
+`scripts/bootstrap.sh` is idempotent and self-contained: installs
+Docker + Node 22 if missing, decrypts `.env.enc`, installs the
+OpenClaw CLI + extensions, boots Redis, installs a systemd unit. Re-
+run it after any `git pull` to pick up changes.
 
 ## Documentation
 
-**Start here, in order:**
-
-1. [`docs/RUNBOOK.md`](./docs/RUNBOOK.md) — **the launch runbook.**
-   Step-by-step from zero to live in ~60 minutes.
-2. [`docs/deploy.md`](./docs/deploy.md) — deeper deploy reference.
-   Argus vs manual paths, sops walkthrough, troubleshooting, alternatives.
-3. [`docs/slack-setup.md`](./docs/slack-setup.md) — Slack app
-   manifest + scope walkthrough + bot troubleshooting.
-
-**Architecture + design:**
-
-4. [`docs/system-design.md`](./docs/system-design.md) — components, trust
-   boundaries, deploy notes, top-level Mermaid architecture diagram.
-5. [`docs/workflows.md`](./docs/workflows.md) — five user workflows with
-   Mermaid flowcharts (voice query, Alpha Slider, admin index, analytics,
-   knowledge lifecycle).
-6. [`docs/sequence-diagrams.md`](./docs/sequence-diagrams.md) — five
-   detailed sequence traces with participants.
-
-**Why Mossaic:**
-
-7. [`docs/rationale.md`](./docs/rationale.md) — the persuasive argument
-   for why this is the right Moss showcase. Read this first if you're a
-   moss.dev decision-maker.
-8. [`docs/one-pager.md`](./docs/one-pager.md) — short-form project brief.
+- [`docs/deploy.md`](./docs/deploy.md) — full deploy reference (all
+  three surfaces, argus and manual paths, sops walkthrough,
+  troubleshooting).
+- [`docs/slack-setup.md`](./docs/slack-setup.md) — Slack app manifest,
+  scopes, and bot troubleshooting.
+- [`docs/system-design.md`](./docs/system-design.md) — architecture,
+  trust boundaries, component map.
 
 ## License
 

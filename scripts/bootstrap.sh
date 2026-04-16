@@ -211,22 +211,28 @@ echo "##STEP:secrets_decrypted##"
 #
 # The voice-agent surface is NOT on this droplet — it ships to Moss-
 # managed infra via `moss-agent deploy` from voice-agent/ (see
-# docs/RUNBOOK.md Step 4). This script only provisions admin + redis.
+# docs/deploy.md § Voice agent). This script only provisions admin + redis.
 echo "[6/6] Installing OpenClaw and provisioning systemd service..."
 
-# ── 6a. Require Node 22 (argus's Node package installs it; no fallback
-#        here because the nodesource setup is long and bloats this script)
+# ── 6a. Node 22. Argus's Node package installs it during provisioning;
+#        for manual deploys on a bare VM we install it here so this
+#        script is self-sufficient. Idempotent — skips if already
+#        installed. Ubuntu/Debian only (nodesource setup script).
 if ! command -v node &>/dev/null; then
-  cat >&2 <<EOF
-ERROR: node is not installed on this host.
+  echo "  Installing Node.js 22..."
+  if ! command -v apt-get &>/dev/null; then
+    cat >&2 <<EOF
+ERROR: node is not installed and this host doesn't use apt.
 
-Argus's Node package installs Node 22 automatically. If you're running
-this script directly on a bare VM, install Node 22 first:
-
+Install Node.js 22 for your distro, then re-run this script. On
+Ubuntu/Debian the one-liner is:
   curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
   sudo apt-get install -y nodejs
 EOF
-  exit 1
+    exit 1
+  fi
+  curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+  sudo apt-get install -y -qq nodejs
 fi
 
 # ── 6b. User-local npm prefix — no sudo for global installs. Matches

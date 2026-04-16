@@ -186,16 +186,18 @@ is no separate restart or rolling-deploy step — the CLI handles it.
 ## Admin — with argus
 
 `argus` is a Rust TUI for provisioning droplets and bootstrapping
-services across clients. Mossaic is registered as a client in
-`~/.config/argus/clients.json`:
+services across clients. Register mossaic in
+`~/.config/provision-do/openclaw-clients.json`:
 
 ```json
-"mossaic": {
-  "repo": "diabhey/mossaic",
-  "bootstrap": "scripts/bootstrap.sh",
-  "description": "Voice-first Moss + OpenClaw showcase (admin surface only)",
-  "default_branch": "main"
-}
+[
+  {
+    "name": "mossaic",
+    "repo": "diabhey/mossaic",
+    "bootstrap": "scripts/bootstrap.sh",
+    "branch": "main"
+  }
+]
 ```
 
 **Deploy topology on the droplet.** Mossaic follows the same pattern
