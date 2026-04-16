@@ -14,15 +14,15 @@ export interface AppConfig {
 
 export const APP_CONFIG: AppConfig = {
   companyName: "Mossaic",
-  pageTitle: "Mossaic — Voice-first Semantic Search",
+  pageTitle: "Mossaic — Voice Shopping Assistant",
   pageDescription:
-    "Talk to your knowledge base. Powered by Moss sub-10ms retrieval and OpenClaw agent orchestration.",
+    "Talk to your product catalog. Find, compare, and ask — hands-free.",
   supportsChatInput: true,
   supportsVideoInput: false,
   supportsScreenShare: false,
   logo: "/mossaic-logo.svg",
-  accent: "#10b981",
+  accent: "#d946ef",
   logoDark: "/mossaic-logo-dark.svg",
-  accentDark: "#34d399",
-  startButtonText: "Start Conversation",
+  accentDark: "#e879f9",
+  startButtonText: "Tap to speak",
 };

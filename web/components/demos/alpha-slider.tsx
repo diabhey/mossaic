@@ -88,12 +88,12 @@ export function AlphaSlider() {
           value={query}
           onChange={handleQueryChange}
           placeholder="Ask anything — e.g. 'how does hybrid retrieval work?'"
-          className="flex-1 rounded-lg border border-neutral-800 bg-neutral-950 px-4 py-2.5 text-white placeholder-neutral-600 outline-none transition-colors focus:border-emerald-500/70 focus:ring-2 focus:ring-emerald-500/20"
+          className="flex-1 rounded-lg border border-neutral-800 bg-neutral-950 px-4 py-2.5 text-white placeholder-neutral-600 outline-none transition-colors focus:border-fuchsia-500/70 focus:ring-2 focus:ring-fuchsia-500/20"
         />
         <button
           type="submit"
           disabled={isPending || !query.trim()}
-          className="rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-medium text-neutral-950 transition-colors hover:bg-emerald-400 disabled:opacity-40"
+          className="rounded-lg bg-fuchsia-500 px-5 py-2.5 text-sm font-medium text-neutral-950 transition-colors hover:bg-fuchsia-400 disabled:opacity-40"
         >
           {isPending ? "Searching" : "Search"}
         </button>
@@ -103,7 +103,7 @@ export function AlphaSlider() {
         <div className="flex items-center justify-between text-xs font-mono text-neutral-500">
           <span>0.0 BM25</span>
           <span className="text-neutral-400">
-            alpha <span className="text-emerald-400">{alpha.toFixed(2)}</span>{" "}
+            alpha <span className="text-fuchsia-400">{alpha.toFixed(2)}</span>{" "}
             <span className="text-neutral-600">· {alphaLabel}</span>
           </span>
           <span>1.0 Vector</span>
@@ -115,7 +115,7 @@ export function AlphaSlider() {
           step="0.05"
           value={alpha}
           onChange={handleAlphaChange}
-          className="h-2 w-full cursor-pointer appearance-none rounded-full bg-gradient-to-r from-sky-500/40 via-neutral-700 to-emerald-500/50 accent-emerald-400"
+          className="h-2 w-full cursor-pointer appearance-none rounded-full bg-gradient-to-r from-violet-500/40 via-neutral-700 to-pink-500/50 accent-fuchsia-400"
           aria-label="Hybrid search alpha"
         />
       </div>
@@ -136,13 +136,13 @@ export function AlphaSlider() {
               Moss query{" "}
               <span
                 className={`font-mono ${
-                  serverMs < 10 ? "text-emerald-400" : "text-neutral-300"
+                  serverMs < 10 ? "text-fuchsia-400" : "text-neutral-300"
                 }`}
               >
                 {serverMs}ms
               </span>
               {serverMs < 10 && (
-                <span className="ml-1 text-emerald-500">sub-10ms</span>
+                <span className="ml-1 text-fuchsia-500">sub-10ms</span>
               )}
             </span>
           )}
@@ -174,7 +174,7 @@ export function AlphaSlider() {
                 <div className="flex items-center gap-2">
                   <div className="h-1 w-24 overflow-hidden rounded-full bg-neutral-800">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-300"
+                      className="h-full rounded-full bg-gradient-to-r from-violet-400 to-pink-400 transition-all duration-300"
                       style={{
                         width: `${Math.min(100, Math.max(0, result.score * 100))}%`,
                       }}

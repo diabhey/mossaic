@@ -13,11 +13,60 @@ import { APP_CONFIG } from "@/app-config";
 import { useConnection } from "@/hooks/useConnection";
 import { ChatTranscript } from "./chat-transcript";
 
-const SUGGESTED = [
-  "What is Moss?",
-  "Explain hybrid search",
-  "How fast is retrieval?",
-];
+function Orb({
+  state = "idle",
+  onClick,
+  children,
+}: {
+  state?: "idle" | "connecting" | "listening" | "thinking" | "speaking" | "ready";
+  onClick?: () => void;
+  children?: React.ReactNode;
+}) {
+  const interactive = Boolean(onClick);
+  const activeScale =
+    state === "listening" ? 1.04 : state === "speaking" ? 1.06 : 1;
+
+  return (
+    <motion.div
+      className="relative flex items-center justify-center"
+      animate={{ scale: activeScale }}
+      transition={{ duration: 0.6, ease: "easeOut" }}
+    >
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -inset-24 rounded-full bg-[radial-gradient(circle_at_center,rgba(217,70,239,0.35),rgba(168,85,247,0.15)_40%,transparent_70%)] blur-3xl"
+      />
+
+      <motion.div
+        animate={{
+          scale: [1, 1.03, 1],
+          opacity: [0.85, 1, 0.85],
+        }}
+        transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+        className="pointer-events-none absolute h-[380px] w-[380px] rounded-full bg-[radial-gradient(circle_at_30%_30%,rgba(244,114,182,0.55),rgba(168,85,247,0.3)_50%,rgba(59,7,100,0.1)_80%)] shadow-[0_0_120px_40px_rgba(217,70,239,0.35)]"
+      />
+
+      <motion.button
+        type="button"
+        onClick={onClick}
+        disabled={!interactive}
+        whileHover={interactive ? { scale: 1.02 } : undefined}
+        whileTap={interactive ? { scale: 0.98 } : undefined}
+        className={`relative flex h-[320px] w-[320px] flex-col items-center justify-center rounded-full border border-fuchsia-400/20 bg-gradient-to-br from-fuchsia-500/25 via-violet-600/15 to-transparent backdrop-blur-sm ${
+          interactive ? "cursor-pointer" : "cursor-default"
+        }`}
+      >
+        <div
+          aria-hidden
+          className="absolute inset-4 rounded-full bg-[radial-gradient(circle_at_35%_30%,rgba(255,255,255,0.15),transparent_55%)]"
+        />
+        <div className="relative flex flex-col items-center gap-4 px-8 text-center">
+          {children}
+        </div>
+      </motion.button>
+    </motion.div>
+  );
+}
 
 function StateLabel({ state }: { state: string }) {
   const label =
@@ -32,10 +81,10 @@ function StateLabel({ state }: { state: string }) {
             : "Ready";
 
   return (
-    <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-widest text-neutral-500">
+    <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.2em] text-fuchsia-200/80">
       <span className="relative flex h-1.5 w-1.5">
-        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
-        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
+        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-fuchsia-300 opacity-60" />
+        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-fuchsia-400" />
       </span>
       {label}
     </div>
@@ -46,24 +95,25 @@ function AgentSession({ onDisconnect }: { onDisconnect: () => void }) {
   const { state, audioTrack } = useVoiceAssistant();
 
   return (
-    <div className="flex w-full flex-col items-center gap-5">
-      <StateLabel state={state} />
-
-      <div className="h-24 w-full max-w-sm">
-        <BarVisualizer
-          state={state}
-          trackRef={audioTrack}
-          barCount={7}
-          options={{ minHeight: 6 }}
-          className="h-full w-full"
-        />
-      </div>
+    <div className="flex w-full flex-col items-center gap-8">
+      <Orb state={state as never}>
+        <StateLabel state={state} />
+        <div className="h-16 w-48">
+          <BarVisualizer
+            state={state}
+            trackRef={audioTrack}
+            barCount={7}
+            options={{ minHeight: 6 }}
+            className="h-full w-full"
+          />
+        </div>
+      </Orb>
 
       <ChatTranscript />
 
       <DisconnectButton
         onClick={onDisconnect}
-        className="mt-2 rounded-full border border-neutral-800 px-4 py-2 text-xs font-medium text-neutral-400 transition-colors hover:border-red-500/60 hover:text-red-400"
+        className="rounded-full border border-neutral-800 px-4 py-2 text-[11px] font-medium uppercase tracking-[0.2em] text-neutral-400 transition-colors hover:border-pink-500/60 hover:text-pink-300"
       >
         End conversation
       </DisconnectButton>
@@ -73,74 +123,37 @@ function AgentSession({ onDisconnect }: { onDisconnect: () => void }) {
 
 function ConnectScreen({ onConnect }: { onConnect: () => void }) {
   return (
-    <div className="flex flex-col items-center gap-6 text-center">
-      <div className="flex flex-col items-center gap-1">
-        <span className="text-xs font-medium uppercase tracking-widest text-neutral-500">
-          Mossaic Agent · Live
-        </span>
-        <p className="text-neutral-300">
-          Tap to start talking. Moss retrieves, Claude answers.
-        </p>
-      </div>
-
-      <motion.button
-        onClick={onConnect}
-        whileHover={{ scale: 1.03 }}
-        whileTap={{ scale: 0.97 }}
-        className="group relative flex items-center gap-3 rounded-full bg-emerald-500 px-7 py-3.5 text-sm font-semibold text-neutral-950 shadow-lg shadow-emerald-500/20 transition-shadow hover:shadow-emerald-500/40"
+    <Orb onClick={onConnect}>
+      <span className="text-[11px] font-medium uppercase tracking-[0.25em] text-fuchsia-200/80">
+        Mossaic
+      </span>
+      <p className="text-lg text-white/90">{APP_CONFIG.startButtonText}</p>
+      <svg
+        viewBox="0 0 24 24"
+        className="h-5 w-5 text-fuchsia-200/80"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
       >
-        <span className="relative flex h-5 w-5 items-center justify-center">
-          <span className="absolute inset-0 rounded-full bg-emerald-300/60 opacity-70 blur-sm transition-opacity group-hover:opacity-100" />
-          <svg
-            viewBox="0 0 24 24"
-            className="relative h-4 w-4"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden
-          >
-            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
-            <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-            <line x1="12" x2="12" y1="19" y2="22" />
-          </svg>
-        </span>
-        {APP_CONFIG.startButtonText}
-      </motion.button>
-
-      <div className="flex flex-col items-center gap-1.5">
-        <span className="text-[10px] uppercase tracking-widest text-neutral-600">
-          Try asking
-        </span>
-        <div className="flex flex-wrap justify-center gap-1.5">
-          {SUGGESTED.map((q) => (
-            <span
-              key={q}
-              className="rounded-full border border-neutral-800 px-3 py-1 text-xs text-neutral-500"
-            >
-              {q}
-            </span>
-          ))}
-        </div>
-      </div>
-    </div>
+        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+        <line x1="12" x2="12" y1="19" y2="22" />
+      </svg>
+    </Orb>
   );
 }
 
 function ConnectingScreen() {
   return (
-    <div className="flex flex-col items-center gap-4 py-6">
-      <div
-        className="h-10 w-10 animate-spin rounded-full border-2 border-t-transparent"
-        style={{
-          borderColor: `${APP_CONFIG.accent} transparent transparent transparent`,
-        }}
-      />
-      <div className="text-xs font-medium uppercase tracking-widest text-neutral-500">
+    <Orb state="connecting">
+      <span className="text-[11px] font-medium uppercase tracking-[0.25em] text-fuchsia-200/80">
         Connecting
-      </div>
-    </div>
+      </span>
+      <div className="h-8 w-8 animate-spin rounded-full border-2 border-fuchsia-400 border-t-transparent" />
+    </Orb>
   );
 }
 
@@ -149,40 +162,34 @@ export function VoiceWidget() {
     useConnection();
 
   return (
-    <div className="relative mx-auto w-full max-w-xl">
-      <div
-        aria-hidden
-        className="absolute -inset-px -z-10 rounded-[1.5rem] bg-gradient-to-br from-emerald-500/30 via-transparent to-sky-500/20 opacity-60 blur-xl"
-      />
-      <div className="rounded-3xl border border-neutral-800/80 bg-neutral-900/70 p-8 shadow-2xl shadow-emerald-950/20 backdrop-blur-xl sm:p-10">
-        {(connectionState === "disconnected" ||
-          connectionState === "error") && (
-          <div className="flex flex-col items-center gap-4">
-            <ConnectScreen onConnect={connect} />
-            {connectionState === "error" && error && (
-              <div className="w-full rounded-lg border border-red-900/50 bg-red-950/40 px-4 py-2 text-center text-xs text-red-300">
-                {error}
-              </div>
-            )}
-          </div>
-        )}
+    <div className="flex w-full flex-col items-center">
+      {(connectionState === "disconnected" ||
+        connectionState === "error") && (
+        <>
+          <ConnectScreen onConnect={connect} />
+          {connectionState === "error" && error && (
+            <div className="mt-6 w-full max-w-sm rounded-lg border border-red-900/50 bg-red-950/40 px-4 py-2 text-center text-xs text-red-300">
+              {error}
+            </div>
+          )}
+        </>
+      )}
 
-        {connectionState === "connecting" && <ConnectingScreen />}
+      {connectionState === "connecting" && <ConnectingScreen />}
 
-        {connectionState === "connected" && connectionDetails && (
-          <LiveKitRoom
-            token={connectionDetails.token}
-            serverUrl={connectionDetails.wsUrl}
-            connectOptions={{ autoSubscribe: true }}
-            onDisconnected={disconnect}
-            audio={true}
-            className="flex flex-col items-center"
-          >
-            <AgentSession onDisconnect={disconnect} />
-            <RoomAudioRenderer />
-          </LiveKitRoom>
-        )}
-      </div>
+      {connectionState === "connected" && connectionDetails && (
+        <LiveKitRoom
+          token={connectionDetails.token}
+          serverUrl={connectionDetails.wsUrl}
+          connectOptions={{ autoSubscribe: true }}
+          onDisconnected={disconnect}
+          audio={true}
+          className="flex flex-col items-center"
+        >
+          <AgentSession onDisconnect={disconnect} />
+          <RoomAudioRenderer />
+        </LiveKitRoom>
+      )}
     </div>
   );
 }
