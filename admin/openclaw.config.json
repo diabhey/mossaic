@@ -16,9 +16,7 @@
       "dmPolicy": "open",
       "groupPolicy": "allowlist",
       "channels": {
-        "${SLACK_KNOWLEDGE_CHANNEL_ID}": {
-          "name": "knowledge-mgmt"
-        }
+        "${SLACK_KNOWLEDGE_CHANNEL_ID}": {}
       },
       "capabilities": {
         "interactiveReplies": true
@@ -143,12 +141,7 @@
         }
       },
       "opik-openclaw": {
-        "enabled": false,
-        "config": {
-          "apiKey": "${OPIK_API_KEY}",
-          "baseUrl": "${OPIK_BASE_URL}",
-          "projectName": "mossaic"
-        }
+        "enabled": false
       }
     }
   }
