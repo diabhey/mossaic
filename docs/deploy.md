@@ -353,7 +353,7 @@ Required values for the admin surface:
 MOSS_PROJECT_ID=
 MOSS_PROJECT_KEY=
 MOSS_INDEX_NAME=
-ADMIN_LLM_MODEL=openai:gpt-4o
+ADMIN_LLM_MODEL=openai/gpt-4o-mini
 OPENAI_API_KEY=                    # or ANTHROPIC_API_KEY / GOOGLE_API_KEY / GROQ_API_KEY
 DATABASE_URL=                      # Neon
 REDIS_URL=redis://127.0.0.1:6379   # host-bound redis container port

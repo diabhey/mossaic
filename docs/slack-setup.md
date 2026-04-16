@@ -138,23 +138,23 @@ matter which provider you point it at. You swap providers by editing
 
 ```bash
 # Default — OpenAI
-ADMIN_LLM_MODEL=openai:gpt-4o
+ADMIN_LLM_MODEL=openai/gpt-4o-mini
 OPENAI_API_KEY=sk-...
 
 # Anthropic Claude Sonnet
-ADMIN_LLM_MODEL=anthropic:claude-sonnet-4-20250514
+ADMIN_LLM_MODEL=anthropic/claude-sonnet-4-20250514
 ANTHROPIC_API_KEY=sk-ant-...
 
 # Google Gemini
-ADMIN_LLM_MODEL=google:gemini-2.5-flash
+ADMIN_LLM_MODEL=google/gemini-2.5-flash
 GOOGLE_API_KEY=...
 
 # Groq (fast Llama 3.1)
-ADMIN_LLM_MODEL=groq:llama-3.1-70b-versatile
+ADMIN_LLM_MODEL=groq/llama-3.1-70b-versatile
 GROQ_API_KEY=...
 
 # Local model via Ollama (no cloud API key needed)
-ADMIN_LLM_MODEL=ollama:llama3.1:70b
+ADMIN_LLM_MODEL=ollama/llama3.1:70b
 OLLAMA_BASE_URL=http://host.docker.internal:11434
 ```
 

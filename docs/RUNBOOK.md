@@ -136,7 +136,7 @@ cp .env.example .env
 # 3. Fill every value. Open .env in your editor and paste from your
 #    scratchpad. Every MOSS_*, OPENAI_API_KEY, DATABASE_URL,
 #    SLACK_*, and SLACK_KNOWLEDGE_CHANNEL_ID. Set ADMIN_LLM_MODEL
-#    to openai:gpt-4o (the default) unless you want a different
+#    to openai/gpt-4o-mini (the default) unless you want a different
 #    provider — see .env.example for the full list.
 $EDITOR .env
 
