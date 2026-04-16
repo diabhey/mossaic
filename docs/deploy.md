@@ -108,7 +108,7 @@ tier on Vercel mints the LiveKit access token; Moss runs the worker.
 cd voice-agent
 
 # 1. Populate .env with the four Moss values. This is the same file
-#    `agent.py` and `build_index.py` load via python-dotenv.
+#    `agent.py` loads via python-dotenv.
 cp .env.example .env
 $EDITOR .env
 # MOSS_PROJECT_ID, MOSS_PROJECT_KEY, MOSS_INDEX_NAME, MOSS_VOICE_AGENT_ID

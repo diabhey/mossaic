@@ -17,7 +17,7 @@ get stuck, the one authoritative reference is
 | 0 | prereqs | Install tools, collect credentials | 10 min |
 | 1 | Slack | Create Slack app from manifest | 5 min |
 | 2 | repo | Clone, fill `.env`, encrypt with sops | 10 min |
-| 3 | Moss | Seed the index with `build_index.py` | 5 min |
+| 3 | Moss | Bring your own Moss cloud index | — |
 | 4 | voice-agent | `moss-agent deploy` to Moss-managed infra | 5 min |
 | 5 | web | `vercel --prod` to Vercel | 5 min |
 | 6 | droplet | `argus` → pick `mossaic` → provisions admin + Redis | 10 min |
@@ -170,37 +170,30 @@ git push
 
 ---
 
-## Step 3 — Seed the Moss index
+## Step 3 — Point at your Moss cloud index
 
-**Goal.** Populate your Moss index with the 15 Moss-focused docs in
-`voice-agent/build_index.py`. This has to happen before the voice
-agent or the Alpha Slider will return anything useful.
+**Goal.** Make sure `MOSS_INDEX_NAME` in `voice-agent/.env` matches a
+real index that already exists in your Moss cloud project. The agent
+calls `load_index()` at session start; nothing will work if the name
+is wrong or the index doesn't exist yet.
 
 ```bash
 cd voice-agent
 cp .env.example .env
-
-# Fill the three Moss vars in .env (same values you put in the root
-# .env — they're read by build_index.py from voice-agent/.env):
-#   MOSS_PROJECT_ID=...
-#   MOSS_PROJECT_KEY=...
-#   MOSS_INDEX_NAME=...
 $EDITOR .env
+# MOSS_PROJECT_ID, MOSS_PROJECT_KEY, MOSS_INDEX_NAME, MOSS_VOICE_AGENT_ID
 
 uv sync
-uv run python build_index.py
 ```
 
-**Verify:** The command prints `Creating index 'mossaic' with 15
-documents...` followed by `Done: job=...` with a non-empty job ID.
-Check in the Moss dashboard that the index exists and shows 15 docs.
+**Verify:** the name in `.env` matches exactly what the Moss dashboard
+shows under your project's indexes. After deploying in Step 4, the
+agent logs should print `Moss index '<name>' loaded — queries will be
+sub-10ms` on the first session.
 
-**If it fails:**
-- `moss.exceptions.ProjectNotFound` → your `MOSS_PROJECT_ID` or
-  `_KEY` is wrong.
-- `IndexAlreadyExists` → the index was seeded previously. Either
-  delete it in the Moss dashboard and re-run, or skip this step.
-- `uv sync` errors with a dep conflict → nuke `uv.lock`, re-run `uv sync`.
+**If it fails:** you'll see `Failed to load Moss index '<name>' —
+falling back to cloud queries` in `moss-agent logs`. Either the name
+is wrong or `MOSS_PROJECT_KEY` can't see that index.
 
 ---
 
@@ -556,8 +549,9 @@ set in `ADMIN_LLM_MODEL`.
 - **Rotate.** Anthropic/Moss/Slack tokens every 90 days. Re-encrypt
   `.env` → `.env.enc` → push → re-run `./scripts/bootstrap.sh` on
   the droplet.
-- **Iterate.** `build_index.py` can be re-run to refresh the seed
-  docs. Add more `DocumentInfo` entries and re-run.
+- **Iterate.** Add or update docs in your Moss index through the
+  Moss dashboard or SDK; the agent will pick up the changes on its
+  next `load_index()` (next session).
 
 ### Where to go next
 

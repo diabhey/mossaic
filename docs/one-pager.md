@@ -18,7 +18,7 @@ who benefit from a polished reference implementation.
 
 ## Architecture
 
-```
+```bash
 CUSTOMER (browser)                         EMPLOYEE (Slack)
      │                                          │
      ▼                                          ▼
