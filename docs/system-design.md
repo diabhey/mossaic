@@ -13,48 +13,46 @@ Knowledge flows from admin → Moss → public with no redeploy. One index, two 
 
 ## Architecture
 
+Grouped by deploy target — each subgraph is where the code physically
+runs. Moss-highlighted nodes are the shared Moss project.
+
 ```mermaid
 flowchart LR
-    subgraph Public["Public surface (read-only)"]
-        Customer(["Customer"])
-        Web["web/<br/>Next.js 16<br/>@moss-tools/voice-server<br/>Alpha Slider"]
-        VA["voice-agent/<br/>MossAgentSession<br/>always-retrieve pipeline"]
+    Customer(["Customer"])
+    Employee(["Employee"])
+
+    subgraph Vercel["Vercel"]
+        Web["web/<br/>Next.js"]
     end
 
-    subgraph MossPlatform["Moss managed platform"]
-        MossIndex[("Moss index<br/>hybrid BM25 + vector<br/>sub-10ms")]
-        MossRuntime["Voice runtime<br/>WebRTC + STT + LLM + TTS<br/>platform-resolved"]
+    subgraph MossPlatform["Moss platform"]
+        VA["voice-agent/<br/>MossAgentSession"]
+        MossVoice["Voice runtime<br/>STT · LLM · TTS"]
+        MossIndex[("Moss index<br/>hybrid · sub-10ms")]
     end
 
-    subgraph Admin["Admin surface (read+write)"]
-        Employee(["Employee"])
-        Slack["Slack channel<br/>(Socket Mode)"]
-        OC["admin/<br/>OpenClaw gateway<br/>concierge agent"]
+    subgraph DO["DigitalOcean droplet"]
+        OC["admin/<br/>OpenClaw gateway"]
+        Redis[("Redis")]
     end
 
-    subgraph External["External services"]
-        Anth["Anthropic<br/>(admin LLM)"]
-        Neon[("Neon Postgres")]
-        Redis[("Redis<br/>sessions + rate limit")]
-    end
+    Slack(["Slack"])
+    Neon[("Neon Postgres")]
 
-    Customer -->|"voice + click"| Web
-    Web -->|"mint token"| MossRuntime
-    Web -->|"WebRTC"| MossRuntime
-    MossRuntime <-->|"audio tracks"| VA
-    Web -->|"server action<br/>(alpha slider)"| MossIndex
-    VA -->|"query (always)"| MossIndex
+    Customer --> Web
+    Web <--> MossVoice
+    MossVoice <--> VA
+    Web --> MossIndex
+    VA --> MossIndex
 
     Employee --> Slack
-    Slack <-->|"Socket Mode"| OC
-    OC -->|"moss-knowledge"| MossIndex
-    OC -->|"neon-sql"| Neon
-    OC -->|"sessions"| Redis
-    OC -->|"LLM"| Anth
+    Slack <--> OC
+    OC --> MossIndex
+    OC --> Redis
+    OC --> Neon
 
     classDef moss fill:#0f3d2e,color:#fff,stroke:#2bbc8a,stroke-width:2px
-    class MossIndex moss
-    class MossRuntime moss
+    class MossIndex,MossVoice moss
 ```
 
 ## Components
@@ -89,7 +87,7 @@ The Alpha Slider is the same story in miniature: the browser drags a slider, a d
 
 - **`web/`** deploys to **Vercel**. It is a standard Next.js 16 app with a server action and one API route. No background workers. The Moss server action and the token-mint route are idempotent and stateless, so the web tier scales horizontally with zero config. Vercel's free tier is enough for the showcase and Moss covers any upgrades; Cloudflare Workers via OpenNext was evaluated and deferred because `@moss-dev/moss-core` ships napi-rs native bindings with no WASI variant (see [`docs/deploy.md`](./deploy.md) for the diagnosis — revisit if the SDK lands a pure-JS build).
 - **`voice-agent/`** deploys to the **Moss platform** via `moss-agent deploy`. `MossAgentSession` registers with the platform at boot, fetches its provider config, and picks up jobs as rooms are created. Horizontal scaling is handled by the platform — no Fly machines, no LiveKit Cloud account, no worker pool to babysit. Moss is queried per turn, so Moss throughput is the effective ceiling, which in practice is far above the voice concurrency ceiling.
-- **`admin/`** runs under **Docker Compose** alongside Redis for local dev, and can be lifted directly onto any single VM in production. It uses Slack Socket Mode so there is no inbound port — the gateway dials out. Neon Postgres is managed, Redis is the only stateful dependency to babysit.
+- **`admin/`** runs on a **DigitalOcean droplet** as a host-level `mossaic-admin.service` systemd unit. Redis rides alongside as a Docker sidecar (`docker-compose.yml`, bound to `127.0.0.1:6379`) — it's the only container on the droplet, and the only stateful dependency to babysit. Slack Socket Mode means no inbound port is exposed; the gateway dials out. Argus-provisioned or manually deployed via `scripts/bootstrap.sh` — see [`docs/deploy.md`](./deploy.md). Neon Postgres is managed externally.
 - **Moss** is managed cloud. One project covers the hybrid index AND the voice runtime — `MOSS_PROJECT_ID` + `MOSS_PROJECT_KEY` + `MOSS_VOICE_AGENT_ID` are the only credentials any surface needs. The trust boundary between public and admin is the set of SDK methods each surface is allowed to call, not a separate set of keys.
 
 The deploy story is intentionally boring. Moss does the hard part, and the rest of the system is thin glue that can be scaled independently.
