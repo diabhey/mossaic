@@ -1,4 +1,9 @@
 {
+  "gateway": {
+    "mode": "local",
+    "bind": "lan",
+    "port": 18789
+  },
   "acp": {
     "enabled": true,
     "defaultAgent": "concierge",

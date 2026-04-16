@@ -275,10 +275,30 @@ echo "##STEP:extensions_installed##"
 #        dedicated data dir under /opt/openclaw/data, copy the config
 #        into it, and symlink extensions + agents so workspace-relative
 #        lookups also resolve.
+#
+#        OpenClaw substitutes ${ENV_VAR} in *values* at runtime, but
+#        not in *keys*. channels.slack.channels is keyed on the Slack
+#        channel ID, so we bake the channel ID into the key here by
+#        sed-replacing the single ${SLACK_KNOWLEDGE_CHANNEL_ID}
+#        placeholder. All other ${...} placeholders stay literal so
+#        OpenClaw resolves them at runtime (keeps secrets out of the
+#        on-disk config).
 echo "  Provisioning OpenClaw home at /opt/openclaw/data..."
 OPENCLAW_HOME="${DEPLOY_DIR}/data"
 sudo mkdir -p "${OPENCLAW_HOME}/.openclaw/workspace"
-sudo cp "${REPO_DIR}/admin/openclaw.config.json" "${OPENCLAW_HOME}/.openclaw/openclaw.json"
+
+set -a
+# shellcheck disable=SC1091
+source "${REPO_DIR}/.env"
+set +a
+if [[ -z "${SLACK_KNOWLEDGE_CHANNEL_ID:-}" ]]; then
+  echo "ERROR: SLACK_KNOWLEDGE_CHANNEL_ID not set in .env — can't materialize Slack allowlist" >&2
+  exit 1
+fi
+sed "s|\${SLACK_KNOWLEDGE_CHANNEL_ID}|${SLACK_KNOWLEDGE_CHANNEL_ID}|g" \
+  "${REPO_DIR}/admin/openclaw.config.json" \
+  | sudo tee "${OPENCLAW_HOME}/.openclaw/openclaw.json" > /dev/null
+
 sudo ln -sfn "${REPO_DIR}/admin/extensions" "${OPENCLAW_HOME}/.openclaw/workspace/extensions"
 sudo ln -sfn "${REPO_DIR}/admin/agents"     "${OPENCLAW_HOME}/.openclaw/workspace/agents"
 sudo chown -R ab:ab "${OPENCLAW_HOME}"
