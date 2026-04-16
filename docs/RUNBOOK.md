@@ -68,7 +68,7 @@ Collect these into a plaintext scratchpad — you'll paste them in Step 2.
 | `MOSS_PROJECT_KEY` | Moss dashboard → Project settings → API keys |
 | `MOSS_INDEX_NAME` | Your choice (suggest: `mossaic`) |
 | `MOSS_VOICE_AGENT_ID` | Moss dashboard → Voice agents → create one → copy ID |
-| `ANTHROPIC_API_KEY` | Anthropic console → API keys |
+| `OPENAI_API_KEY` | OpenAI platform → API keys (or swap to `ANTHROPIC_API_KEY` / `GOOGLE_API_KEY` / `GROQ_API_KEY` and change `ADMIN_LLM_MODEL` to match) |
 | `DATABASE_URL` | Neon console → create DB → read-only role connection string |
 | `REDIS_URL` | `redis://127.0.0.1:6379` — the docker-compose Redis sidecar binds to the host port; admin reaches it as a local TCP service |
 | `DO_TOKEN` | DigitalOcean → API → personal access token (for argus) |
@@ -134,10 +134,10 @@ cd mossaic
 cp .env.example .env
 
 # 3. Fill every value. Open .env in your editor and paste from your
-#    scratchpad. Every MOSS_*, ANTHROPIC_API_KEY, DATABASE_URL,
+#    scratchpad. Every MOSS_*, OPENAI_API_KEY, DATABASE_URL,
 #    SLACK_*, and SLACK_KNOWLEDGE_CHANNEL_ID. Set ADMIN_LLM_MODEL
-#    to anthropic:claude-sonnet-4-20250514 (the default) unless you
-#    want a different provider.
+#    to openai:gpt-4o (the default) unless you want a different
+#    provider — see .env.example for the full list.
 $EDITOR .env
 
 # 4. Sanity check — no placeholder <...> or empty values left

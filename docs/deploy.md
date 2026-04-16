@@ -350,8 +350,8 @@ Required values for the admin surface:
 MOSS_PROJECT_ID=
 MOSS_PROJECT_KEY=
 MOSS_INDEX_NAME=
-ADMIN_LLM_MODEL=anthropic:claude-sonnet-4-20250514
-ANTHROPIC_API_KEY=                 # or OPENAI_API_KEY / GOOGLE_API_KEY / GROQ_API_KEY
+ADMIN_LLM_MODEL=openai:gpt-4o
+OPENAI_API_KEY=                    # or ANTHROPIC_API_KEY / GOOGLE_API_KEY / GROQ_API_KEY
 DATABASE_URL=                      # Neon
 REDIS_URL=redis://127.0.0.1:6379   # host-bound redis container port
 SLACK_APP_TOKEN=xapp-...

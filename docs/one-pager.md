@@ -96,7 +96,7 @@ MOSS_PROJECT_ID              — from moss.dev dashboard
 MOSS_PROJECT_KEY             — from moss.dev dashboard
 MOSS_INDEX_NAME              — your choice
 MOSS_VOICE_AGENT_ID          — from Moss platform voice-agent settings
-ANTHROPIC_API_KEY            — for admin concierge (Claude)
+OPENAI_API_KEY               — for admin concierge (swap provider via ADMIN_LLM_MODEL)
 DATABASE_URL                 — Neon Postgres (admin analytics, read-only role)
 REDIS_URL                    — redis://redis:6379 for compose, override for prod
 SLACK_APP_TOKEN              — xapp-... for Socket Mode (admin only)

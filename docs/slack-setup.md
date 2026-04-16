@@ -137,13 +137,13 @@ matter which provider you point it at. You swap providers by editing
 **one** env var: `ADMIN_LLM_MODEL` in `.env`.
 
 ```bash
-# Default — Anthropic Claude Sonnet
-ADMIN_LLM_MODEL=anthropic:claude-sonnet-4-20250514
-ANTHROPIC_API_KEY=sk-ant-...
-
-# OpenAI
+# Default — OpenAI
 ADMIN_LLM_MODEL=openai:gpt-4o
 OPENAI_API_KEY=sk-...
+
+# Anthropic Claude Sonnet
+ADMIN_LLM_MODEL=anthropic:claude-sonnet-4-20250514
+ANTHROPIC_API_KEY=sk-ant-...
 
 # Google Gemini
 ADMIN_LLM_MODEL=google:gemini-2.5-flash

@@ -175,7 +175,10 @@
         },
       },
       "opik-openclaw": {
-        enabled: true,
+        // Disabled until OPIK_API_KEY / OPIK_BASE_URL land in .env.enc.
+        // With enabled: true the var substitution resolves to empty
+        // strings and the plugin crashes at boot.
+        enabled: false,
         config: {
           apiKey: "${OPIK_API_KEY}",
           baseUrl: "${OPIK_BASE_URL}",
