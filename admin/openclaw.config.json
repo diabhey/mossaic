@@ -82,18 +82,14 @@
     "allow": [
       "moss-knowledge",
       "neon-sql",
-      "redis-session-adapter",
       "rate-limiter",
-      "health-reporter",
       "opik-openclaw"
     ],
     "load": {
       "paths": [
         "/opt/openclaw/repo/admin/extensions/moss-knowledge",
         "/opt/openclaw/repo/admin/extensions/neon-sql",
-        "/opt/openclaw/repo/admin/extensions/redis-session-adapter",
         "/opt/openclaw/repo/admin/extensions/rate-limiter",
-        "/opt/openclaw/repo/admin/extensions/health-reporter",
         "/opt/openclaw/repo/admin/extensions/opik-openclaw"
       ]
     },
@@ -122,26 +118,10 @@
           "connectionString": "${DATABASE_URL}"
         }
       },
-      "redis-session-adapter": {
-        "enabled": true,
-        "config": {
-          "redisUrl": "${REDIS_URL}",
-          "lockTtlMs": 30000,
-          "sessionTtlDays": 7
-        }
-      },
       "rate-limiter": {
         "enabled": true,
         "config": {
-          "redisUrl": "${REDIS_URL}",
           "maxRequestsPerMinute": 30
-        }
-      },
-      "health-reporter": {
-        "enabled": true,
-        "config": {
-          "redisUrl": "${REDIS_URL}",
-          "heartbeatIntervalMs": 15000
         }
       },
       "opik-openclaw": {

@@ -35,8 +35,7 @@ mossaic/
 │   └── extensions/     #   moss-knowledge, neon-sql, rate-limiter, …
 ├── scripts/            # bootstrap.sh — self-contained admin deploy script
 ├── docs/               # deploy, slack-setup, system-design
-├── .sops.yaml          # sops+age creation rules
-└── docker-compose.yml  # Redis sidecar for the admin droplet
+└── .sops.yaml          # sops+age creation rules
 ```
 
 ## Deploy
@@ -65,14 +64,14 @@ moss-agent deploy
 ### admin/ → your own VM
 
 One script handles everything from a bare Ubuntu/Debian host —
-Docker, Node 22, sops/age, OpenClaw, extensions, Redis sidecar,
-systemd unit. Works with or without argus.
+Node 22, sops/age, OpenClaw, extensions, systemd unit. Works with or
+without argus.
 
 **With argus** (automated provisioning):
 
 1. Register mossaic in `~/.config/provision-do/openclaw-clients.json`
    (see [`docs/deploy.md`](./docs/deploy.md) § "Admin — with argus").
-2. Run `argus`, pick `mossaic`, pick Docker + Node packages, let it
+2. Run `argus`, pick `mossaic`, pick the Node package, let it
    provision.
 
 **Without argus** (any Ubuntu/Debian host you already have):
@@ -86,9 +85,9 @@ cd /opt/openclaw/repo
 ```
 
 `scripts/bootstrap.sh` is idempotent and self-contained: installs
-Docker + Node 22 if missing, decrypts `.env.enc`, installs the
-OpenClaw CLI + extensions, boots Redis, installs a systemd unit. Re-
-run it after any `git pull` to pick up changes.
+Node 22 if missing, decrypts `.env.enc`, installs the OpenClaw CLI +
+extensions, installs a systemd unit. Re-run it after any `git pull`
+to pick up changes.
 
 ## Documentation
 
@@ -99,6 +98,8 @@ run it after any `git pull` to pick up changes.
   scopes, and bot troubleshooting.
 - [`docs/system-design.md`](./docs/system-design.md) — architecture,
   trust boundaries, component map.
+- [`docs/maintenance.md`](./docs/maintenance.md) — post-deploy tuning,
+  hardening (bind modes), concurrency knobs, moss-knowledge tuning.
 
 ## License
 

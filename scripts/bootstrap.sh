@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 #
 # scripts/bootstrap.sh — Provision a fresh VM to run the mossaic admin
-# surface (OpenClaw gateway + Redis). Mirrors the canonical sops+age
-# pattern used by diabhey/mosaic and diabhey/openclaw-deploy:
+# surface (OpenClaw gateway). Mirrors the canonical sops+age pattern
+# used by diabhey/mosaic and diabhey/openclaw-deploy:
 #
 #   - .sops.yaml at the repo root declares the age recipient
 #   - .env.enc at the repo root is the sops-encrypted dotenv file
-#   - this script decrypts to .env and boots the admin containers
+#   - this script decrypts to .env and boots the admin gateway
 #
 # Argus invokes this script automatically after setup-remote.sh finishes
 # and the repo is cloned into /opt/openclaw/repo. The argus contract is:
@@ -17,7 +17,6 @@
 #
 #   --age-key <path>    path to the age private key (priority 1)
 #   --client <name>     argus compatibility (value is logged, unused)
-#   --mode <docker>     reserved for future native mode (docker is default)
 #
 # Environment variable alternatives:
 #
@@ -45,7 +44,6 @@ AGE_KEY_FILE="${DEPLOY_DIR}/.age-key.txt"
 SOPS_VERSION="3.9.4"
 AGE_VERSION="1.2.1"
 REPO_URL="https://github.com/diabhey/mossaic.git"
-MODE="docker"
 
 # ─── Parse args ──────────────────────────────────────────────────────
 AGE_KEY_FROM_FILE=""
@@ -61,14 +59,6 @@ while [[ $# -gt 0 ]]; do
       CLIENT="$2"
       shift 2
       ;;
-    --mode)
-      MODE="$2"
-      if [[ "$MODE" != "docker" ]]; then
-        echo "ERROR: only --mode docker is supported (got '$MODE')" >&2
-        exit 1
-      fi
-      shift 2
-      ;;
     *)
       echo "ERROR: unknown argument: $1" >&2
       exit 1
@@ -78,31 +68,11 @@ done
 
 echo "=============================="
 echo " mossaic admin bootstrap"
-echo " client: ${CLIENT:-<none>}  mode: ${MODE}"
+echo " client: ${CLIENT:-<none>}"
 echo "=============================="
 
-# ─── 1. Docker ───────────────────────────────────────────────────────
-# Argus's setup-remote.sh already installs Docker, but this script must
-# also work when run directly on a host that only has curl + bash.
-if ! command -v docker &>/dev/null; then
-  echo "##STEP:installing_docker##"
-  echo "[1/6] Installing Docker..."
-  curl -fsSL https://get.docker.com | sh
-  sudo systemctl enable --now docker
-  sudo usermod -aG docker "$USER"
-  echo "  Docker installed. You may need to log out/in for group changes."
-else
-  echo "[1/6] Docker already installed."
-fi
-
-if ! docker compose version &>/dev/null; then
-  echo "  Installing Docker Compose v2 plugin..."
-  sudo apt-get update -qq && sudo apt-get install -y -qq docker-compose-plugin
-fi
-echo "##STEP:docker_ready##"
-
-# ─── 2. sops + age ───────────────────────────────────────────────────
-echo "[2/6] Installing sops and age..."
+# ─── 1. sops + age ───────────────────────────────────────────────────
+echo "[1/5] Installing sops and age..."
 ARCH=$(uname -m)
 case "$ARCH" in
   x86_64)  SOPS_ARCH="amd64"; AGE_ARCH="amd64" ;;
@@ -127,8 +97,8 @@ echo "  sops $(sops --version 2>&1 | head -1)"
 echo "  age $(age --version)"
 echo "##STEP:sops_age_installed##"
 
-# ─── 3. Age key ──────────────────────────────────────────────────────
-echo "[3/6] Setting up age decryption key..."
+# ─── 2. Age key ──────────────────────────────────────────────────────
+echo "[2/5] Setting up age decryption key..."
 sudo mkdir -p "$DEPLOY_DIR"
 sudo chown "$USER:$USER" "$DEPLOY_DIR"
 
@@ -157,8 +127,8 @@ chmod 600 "$AGE_KEY_FILE"
 export SOPS_AGE_KEY_FILE="$AGE_KEY_FILE"
 echo "##STEP:age_key_configured##"
 
-# ─── 4. Repo sync (idempotent, HTTPS) ────────────────────────────────
-echo "[4/6] Syncing mossaic repo..."
+# ─── 3. Repo sync (idempotent, HTTPS) ────────────────────────────────
+echo "[3/5] Syncing mossaic repo..."
 if [[ -d "$REPO_DIR" ]]; then
   cd "$REPO_DIR"
   # Force HTTPS origin so we don't depend on a registered SSH deploy key.
@@ -172,8 +142,8 @@ fi
 echo "  on branch: $(git rev-parse --abbrev-ref HEAD) @ $(git rev-parse --short HEAD)"
 echo "##STEP:repo_synced##"
 
-# ─── 5. Decrypt secrets ──────────────────────────────────────────────
-echo "[5/6] Decrypting secrets..."
+# ─── 4. Decrypt secrets ──────────────────────────────────────────────
+echo "[4/5] Decrypting secrets..."
 if [[ ! -f .env.enc ]]; then
   cat >&2 <<'EOF'
 ERROR: .env.enc not found at the repo root.
@@ -199,22 +169,17 @@ sops decrypt --input-type dotenv --output-type dotenv .env.enc > .env
 chmod 600 .env
 echo "##STEP:secrets_decrypted##"
 
-# ─── 6. Install OpenClaw host-level + provision systemd + start redis ─
-# Mossaic runs admin as a host-level OpenClaw process under systemd,
-# not as a docker-compose service. This matches the diabhey/mosaic
-# deploy pattern and keeps iteration speed at
-# `vim config.json5 && sudo systemctl restart mossaic-admin`.
-#
-# Redis stays as a container — persistent volume, Alpine image, built-
-# in health check. Admin reaches it via 127.0.0.1:6379 (compose binds
-# the port on the host).
+# ─── 5. Install OpenClaw host-level + provision systemd ──────────────
+# Mossaic runs admin as a host-level OpenClaw process under systemd.
+# This matches the diabhey/mosaic deploy pattern and keeps iteration
+# speed at `vim config.json && sudo systemctl restart mossaic-admin`.
 #
 # The voice-agent surface is NOT on this droplet — it ships to Moss-
 # managed infra via `moss-agent deploy` from voice-agent/ (see
-# docs/deploy.md § Voice agent). This script only provisions admin + redis.
-echo "[6/6] Installing OpenClaw and provisioning systemd service..."
+# docs/deploy.md § Voice agent). This script only provisions admin.
+echo "[5/5] Installing OpenClaw and provisioning systemd service..."
 
-# ── 6a. Node 22. Argus's Node package installs it during provisioning;
+# ── 5a. Node 22. Argus's Node package installs it during provisioning;
 #        for manual deploys on a bare VM we install it here so this
 #        script is self-sufficient. Idempotent — skips if already
 #        installed. Ubuntu/Debian only (nodesource setup script).
@@ -235,7 +200,7 @@ EOF
   sudo apt-get install -y -qq nodejs
 fi
 
-# ── 6b. User-local npm prefix — no sudo for global installs. Matches
+# ── 5b. User-local npm prefix — no sudo for global installs. Matches
 #        diabhey/mosaic's bootstrap pattern.
 mkdir -p "$HOME/.npm-global"
 npm config set prefix "$HOME/.npm-global"
@@ -245,13 +210,13 @@ echo "  node: $(node --version)"
 echo "  npm:  $(npm --version)"
 echo "  npm prefix: $(npm config get prefix)"
 
-# ── 6c. Install OpenClaw CLI (unscoped package, matching diabhey/mosaic)
+# ── 5c. Install OpenClaw CLI (unscoped package, matching diabhey/mosaic)
 if ! command -v openclaw &>/dev/null; then
   echo "  Installing OpenClaw CLI..."
   npm install -g openclaw
 fi
 
-# ── 6d. Install pnpm pinned to 9.15.9 so every droplet uses the same
+# ── 5d. Install pnpm pinned to 9.15.9 so every droplet uses the same
 #        resolver against the extension lockfiles. Bump in lockstep
 #        with admin/extensions/*/pnpm-lock.yaml if you ever upgrade.
 if ! command -v pnpm &>/dev/null; then
@@ -262,7 +227,7 @@ fi
 echo "  openclaw: $(openclaw --version 2>&1 | head -1)"
 echo "  pnpm:     $(pnpm --version)"
 
-# ── 6e. Install admin extension dependencies in place. pnpm's
+# ── 5e. Install admin extension dependencies in place. pnpm's
 #        --frozen-lockfile fails if the lockfile is out of sync, which
 #        is what we want — catches drift at deploy time.
 echo "  Installing admin extension dependencies..."
@@ -274,7 +239,7 @@ for ext in "${REPO_DIR}"/admin/extensions/*/; do
 done
 echo "##STEP:extensions_installed##"
 
-# ── 6f. Materialize OpenClaw's $HOME/.openclaw layout. The CLI has no
+# ── 5f. Materialize OpenClaw's $HOME/.openclaw layout. The CLI has no
 #        --config flag; it reads $HOME/.openclaw/openclaw.json and
 #        resolves plugin/agent paths from that file. Mirror mosaic's
 #        deploy (diabhey/mosaic/deploy/bootstrap.sh): stand up a
@@ -310,29 +275,7 @@ sudo ln -sfn "${REPO_DIR}/admin/agents"     "${OPENCLAW_HOME}/.openclaw/workspac
 sudo chown -R ab:ab "${OPENCLAW_HOME}"
 echo "##STEP:openclaw_home_provisioned##"
 
-# ── 6g. Start Redis container. Admin will connect via 127.0.0.1:6379
-#        because docker-compose.yml binds the redis port on the host.
-echo "  Starting Redis container..."
-docker compose pull redis || true
-docker compose up -d redis
-
-# Wait up to 60s for redis to respond to PING before handing off to
-# systemd. If it times out we still proceed — the admin unit has
-# Restart=on-failure so it'll retry until redis is actually ready.
-echo "  Waiting for redis to be healthy..."
-for i in {1..30}; do
-  if docker compose exec -T redis redis-cli ping &>/dev/null; then
-    echo "    redis ready"
-    break
-  fi
-  sleep 2
-  if [[ $i -eq 30 ]]; then
-    echo "    WARNING: redis not healthy after 60s; admin will retry via systemd Restart=on-failure"
-  fi
-done
-echo "##STEP:redis_started##"
-
-# ── 6h. Install and start the systemd unit. Unit file is checked into
+# ── 5g. Install and start the systemd unit. Unit file is checked into
 #        the repo at scripts/mossaic-admin.service — copy it verbatim.
 echo "  Installing systemd service..."
 sudo cp "${REPO_DIR}/scripts/mossaic-admin.service" /etc/systemd/system/mossaic-admin.service
@@ -341,8 +284,7 @@ sudo systemctl enable --now mossaic-admin.service
 
 # Give it a moment to either start cleanly or crash. If it's not
 # active after 3s we print the last 20 lines of log and keep going —
-# don't fail the bootstrap on first-boot timing because redis may
-# still be warming up and Restart=on-failure will handle it.
+# don't fail the bootstrap on first-boot timing.
 sleep 3
 if sudo systemctl is-active --quiet mossaic-admin.service; then
   echo "    mossaic-admin.service active"
@@ -360,8 +302,6 @@ echo ""
 echo "  Admin status:  systemctl status mossaic-admin"
 echo "  Admin logs:    journalctl -u mossaic-admin -f"
 echo "  Admin restart: sudo systemctl restart mossaic-admin"
-echo "  Redis status:  docker compose ps redis"
-echo "  Redis logs:    docker compose logs -f redis"
 echo ""
 echo "  Verify admin: post '@Mossaic status' in your Slack knowledge channel"
 echo "  Verify voice: visit the web Vercel URL and click Start Conversation"

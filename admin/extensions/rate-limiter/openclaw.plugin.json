@@ -3,9 +3,7 @@
   "configSchema": {
     "type": "object",
     "properties": {
-      "redisUrl": { "type": "string" },
       "maxRequestsPerMinute": { "type": "number" }
-    },
-    "required": ["redisUrl"]
+    }
   }
 }

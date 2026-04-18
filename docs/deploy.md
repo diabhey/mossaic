@@ -2,8 +2,7 @@
 
 Mossaic has three surfaces and each one deploys independently. This
 doc covers all three, with **two paths for the admin surface**: the
-automated argus TUI flow and the fully manual Docker-Compose-on-a-VM
-flow.
+automated argus TUI flow and the fully manual host-systemd flow.
 
 | Surface | Deploy target | Path |
 |---|---|---|
@@ -202,11 +201,9 @@ services across clients. Register mossaic in
 
 **Deploy topology on the droplet.** Mossaic follows the same pattern
 as `diabhey/mosaic/deploy/bootstrap.sh` — OpenClaw runs as a host-level
-npm-installed binary under a `mossaic-admin.service` systemd unit, and
-Redis runs alongside it as a sidecar container bound to
-`127.0.0.1:6379`. There are **no production Docker images for admin,
-web, or voice-agent** — the repo's `docker-compose.yml` only defines
-the Redis sidecar.
+npm-installed binary under a `mossaic-admin.service` systemd unit.
+There are **no production containers for admin, web, or voice-agent**
+— admin runs as a single systemd unit on the host.
 
 The full end-to-end flow:
 
@@ -214,14 +211,14 @@ The full end-to-end flow:
    hotkey to open the wizard.
 2. **Pick `mossaic` from the client list.** Argus pre-selects the
    `main` branch (via `default_branch`). Pick a droplet size, region,
-   SSH key, and enabled packages — **Docker** and **Node 22** are
-   load-bearing (Docker for the Redis sidecar, Node 22 for the
-   host-level OpenClaw process). `gh`, `Starship`, and `shell-kit`
-   are optional shell QoL. You can uncheck argus's **OpenClaw**
-   package — that package just clones the client repo and runs its
-   bootstrap, which mossaic does via `scripts/bootstrap.sh` anyway.
+   SSH key, and enabled packages — **Node 22** is load-bearing (for
+   the host-level OpenClaw process). `gh`, `Starship`, and
+   `shell-kit` are optional shell QoL. You can uncheck argus's
+   **OpenClaw** package — that package just clones the client repo
+   and runs its bootstrap, which mossaic does via
+   `scripts/bootstrap.sh` anyway.
 3. **Argus provisions** the droplet, runs its `setup-remote.sh` as
-   root (system update, user `ab`, Docker, Node 22, age key into
+   root (system update, user `ab`, Node 22, age key into
    `~/.config/oc-secrets/age-key.txt`), then clones
    `git@github.com:diabhey/mossaic.git` into `/opt/openclaw/repo`.
 4. **Argus invokes mossaic's bootstrap** as the `ab` user:
@@ -246,9 +243,6 @@ The full end-to-end flow:
    - Loops `admin/extensions/*/` and runs
      `pnpm install --prod --frozen-lockfile` in each — builds the
      extensions in place.
-   - `docker compose up -d redis` — boots the Redis sidecar
-     (port bound to 127.0.0.1:6379 per `docker-compose.yml`).
-   - Waits up to 60 seconds for Redis to respond to `PING`.
    - Copies `scripts/mossaic-admin.service` to
      `/etc/systemd/system/mossaic-admin.service`.
    - `systemctl daemon-reload && systemctl enable --now
@@ -260,8 +254,7 @@ The full end-to-end flow:
 
 You can SSH into the droplet from argus directly (there's an SSH
 hotkey in the TUI) and run `journalctl -u mossaic-admin -f` to watch
-the gateway in real time. For the Redis sidecar, use
-`docker compose logs -f redis`.
+the gateway in real time.
 
 ### Re-deploying (pushing a code change)
 
@@ -278,12 +271,10 @@ git pull
 
 `bootstrap.sh` is idempotent. On a re-run:
 
-- OpenClaw, pnpm, Docker, sops, and age are all skipped if already
+- OpenClaw, pnpm, sops, and age are all skipped if already
   installed.
 - Extensions are reinstalled against the pulled lockfiles (no-op if
   nothing in `admin/extensions/*/` changed).
-- Redis stays up — `docker compose up -d redis` is a no-op if the
-  container is already running.
 - The systemd unit file is re-copied and `systemctl enable --now`
   runs again, which restarts the service and picks up any changes to
   `admin/openclaw.config.json` or the extensions. This is the
@@ -309,8 +300,6 @@ flow as the argus path, just with you doing the provisioning.
   `journalctl`; any systemd-based Linux should work)
 - **Node.js 22** — `curl -fsSL https://deb.nodesource.com/setup_22.x
   | sudo -E bash - && sudo apt-get install -y nodejs`
-- **Docker Engine + `docker compose` v2 plugin** — for the Redis
-  sidecar. `bootstrap.sh` installs Docker itself if missing.
 - Git, plus an SSH key that can clone `diabhey/mossaic` (or HTTPS
   access, which `bootstrap.sh` prefers)
 - `sudo` without a password for the bootstrap user (the script runs
@@ -358,7 +347,6 @@ MOSS_INDEX_NAME=
 ADMIN_LLM_MODEL=openai/gpt-4o-mini
 OPENAI_API_KEY=                    # or ANTHROPIC_API_KEY / GOOGLE_API_KEY / GROQ_API_KEY
 DATABASE_URL=                      # Neon
-REDIS_URL=redis://127.0.0.1:6379   # host-bound redis container port
 SLACK_APP_TOKEN=xapp-...
 SLACK_BOT_TOKEN=xoxb-...
 SLACK_KNOWLEDGE_CHANNEL_ID=C0123456789
@@ -384,14 +372,13 @@ don't want sops at all, you can put a pre-populated `.env` at
 will skip the decrypt step.
 
 `bootstrap.sh` is the single source of truth for what runs on the
-droplet. The admin gateway is host-level systemd; Docker only runs
-the Redis sidecar.
+droplet. The admin gateway is host-level systemd — no containers,
+no sidecars.
 
 ### 4. Verify
 
 ```bash
 systemctl status mossaic-admin    # should show "active (running)"
-docker compose ps redis           # should show "healthy"
 journalctl -u mossaic-admin -n 50 --no-pager
 ```
 
@@ -414,10 +401,10 @@ git pull
 ./scripts/bootstrap.sh --age-key /path/to/age-key.txt --client mossaic
 ```
 
-Redis keeps its volume across restarts (`redis-data` named volume in
-`docker-compose.yml`) so sessions and rate-limit state survive
-redeploys. The `mossaic-admin.service` systemd unit gets re-enabled
-by bootstrap, which restarts it and picks up config/extension changes.
+The `mossaic-admin.service` systemd unit gets re-enabled by
+bootstrap, which restarts it and picks up config/extension changes.
+Rate-limit state is in-process and resets across restarts — that's
+fine for the per-minute sliding window.
 
 ### 6. Stopping / tearing down
 
@@ -427,15 +414,9 @@ sudo systemctl disable mossaic-admin     # prevent start on boot
 sudo rm /etc/systemd/system/mossaic-admin.service
 sudo systemctl daemon-reload
 
-docker compose down                      # stop + remove redis container, keep volume
-docker compose down -v                   # ALSO remove redis-data volume (destructive)
-
 # Optional: remove the host-installed OpenClaw + pnpm
 npm uninstall -g openclaw pnpm
 ```
-
-`docker-compose.yml` only defines the `redis` service, so
-`docker compose down` is scoped entirely to the Redis sidecar.
 
 ---
 
@@ -527,10 +508,6 @@ don't need to pre-install them on the host.
 
 ## Troubleshooting
 
-**`docker compose: command not found`** — the remote host has legacy
-`docker-compose` but not the v2 plugin. Install
-`docker-compose-plugin` (Ubuntu/Debian) and retry.
-
 **`permission denied (publickey)` when cloning** — the host's SSH
 key isn't registered with the `diabhey/mossaic` repo. On argus-
 provisioned droplets this is automatic via `gh ssh-key add`. For
@@ -562,5 +539,5 @@ installs (`npm install -g openclaw`, `npm install -g pnpm`, and
 droplet is tight and can OOM during `pnpm install` for the larger
 extensions; use a **2 GB droplet** for the initial bootstrap. After
 the first bootstrap completes, runtime memory is ~400 MB for the
-mossaic-admin process itself plus ~100 MB for redis — 1 GB is fine
-for ongoing operation if you downgrade post-bootstrap.
+mossaic-admin process itself — 1 GB is fine for ongoing operation if
+you downgrade post-bootstrap.

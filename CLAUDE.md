@@ -17,7 +17,7 @@ Two trust surfaces sharing one Moss index:
 - **Search:** `@moss-dev/moss` (JS SDK) and `moss` (Python SDK) — same Moss project, one key
 - **Admin:** OpenClaw with `moss-knowledge` extension, Slack channel (Socket Mode)
 - **Database:** Neon Postgres (admin only)
-- **Deployment:** Vercel for web/, Moss-managed infra (`moss-agent deploy`) for voice-agent/, host-level OpenClaw + systemd on an argus-provisioned VM for admin/ with Redis as a sidecar container. No production Docker images — `docker-compose.yml` only defines the Redis sidecar.
+- **Deployment:** Vercel for web/, Moss-managed infra (`moss-agent deploy`) for voice-agent/, host-level OpenClaw + systemd on an argus-provisioned VM for admin/. No Docker, no containers — admin runs as a single systemd unit.
 
 ## Conventions
 

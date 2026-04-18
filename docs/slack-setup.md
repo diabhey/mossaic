@@ -81,8 +81,8 @@ restart.
 
 ## 5. Boot the admin surface
 
-With all three Slack values plus the Moss + LLM + Neon + Redis
-values in `.env`, the admin surface is ready to run. OpenClaw reads
+With all three Slack values plus the Moss + LLM + Neon values in
+`.env`, the admin surface is ready to run. OpenClaw reads
 its config from `$HOME/.openclaw/openclaw.json` (no `--config` flag),
 and the committed `admin/openclaw.config.json` hard-codes production
 paths under `/opt/openclaw/repo/...`, so the supported way to run it
