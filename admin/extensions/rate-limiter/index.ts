@@ -43,7 +43,7 @@ export default definePluginEntry({
           };
         }
       }) as never,
-      { priority: 100 } as never,
+      { name: "rate-limiter.message_received", priority: 100 } as never,
     );
   },
 });

@@ -32,7 +32,7 @@ export default definePluginEntry({
         });
         await redis.expire(`health:${gatewayId}`, 30);
       }) as never,
-      { priority: 90 } as never,
+      { name: "redis-session-adapter.gateway_start", priority: 90 } as never,
     );
 
     api.registerHook(
@@ -52,7 +52,7 @@ export default definePluginEntry({
         }
         return undefined;
       }) as never,
-      { priority: 90 } as never,
+      { name: "redis-session-adapter.session_start", priority: 90 } as never,
     );
 
     api.registerHook(
@@ -76,7 +76,7 @@ export default definePluginEntry({
           await lock.unlock();
         }
       }) as never,
-      { priority: 90 } as never,
+      { name: "redis-session-adapter.session_end", priority: 90 } as never,
     );
 
     api.registerHook(
@@ -85,7 +85,7 @@ export default definePluginEntry({
         await redis.hdel(`health:${gatewayId}`, "status", "sessions");
         redis.disconnect();
       }) as never,
-      { priority: 90 } as never,
+      { name: "redis-session-adapter.gateway_stop", priority: 90 } as never,
     );
   },
 });

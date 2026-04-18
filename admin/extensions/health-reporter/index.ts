@@ -27,7 +27,7 @@ export default definePluginEntry({
         });
         await redis.expire(`health:${gatewayId}`, 30);
       }) as never,
-      { priority: 50 } as never,
+      { name: "health-reporter.gateway_start", priority: 50 } as never,
     );
 
     api.registerService({
