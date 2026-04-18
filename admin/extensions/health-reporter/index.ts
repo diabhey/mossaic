@@ -1,75 +1,72 @@
 import Redis from "ioredis";
+import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
+import type { OpenClawPluginApi } from "openclaw/plugin-sdk";
 
-interface PluginApi {
-  pluginConfig: {
-    redisUrl: string;
-    heartbeatIntervalMs?: number;
-  };
-  registerHook: (
-    hook: string,
-    handler: (ctx: Record<string, unknown>) => Promise<void>,
-    options?: { priority: number },
-  ) => void;
-  registerService: (service: {
-    id: string;
-    start: (ctx: Record<string, unknown>) => Promise<void>;
-  }) => void;
-  gatewayId: string;
-}
+export default definePluginEntry({
+  id: "health-reporter",
+  name: "Health Reporter",
+  description: "Redis heartbeat and health aggregation for gateway monitoring",
+  register(api: OpenClawPluginApi) {
+    api.logger.info("health-reporter: registering");
 
-export default function register(api: PluginApi) {
-  const redis = new Redis(api.pluginConfig.redisUrl);
-  const interval = api.pluginConfig.heartbeatIntervalMs ?? 15000;
+    const gatewayId = process.env.HOSTNAME ?? "gateway";
+    const cfg = api.pluginConfig as {
+      redisUrl: string;
+      heartbeatIntervalMs?: number;
+    };
+    const redis = new Redis(cfg.redisUrl);
+    const interval = cfg.heartbeatIntervalMs ?? 15000;
 
-  api.registerHook(
-    "gateway_start",
-    async () => {
-      await redis.hset(`health:${api.gatewayId}`, {
-        startedAt: String(Date.now()),
-        status: "healthy",
-        version: "0.1.0",
-      });
-      await redis.expire(`health:${api.gatewayId}`, 30);
-    },
-    { priority: 50 },
-  );
+    api.registerHook(
+      "gateway_start",
+      (async () => {
+        await redis.hset(`health:${gatewayId}`, {
+          startedAt: String(Date.now()),
+          status: "healthy",
+          version: "0.1.0",
+        });
+        await redis.expire(`health:${gatewayId}`, 30);
+      }) as never,
+      { priority: 50 } as never,
+    );
 
-  api.registerService({
-    id: "health-heartbeat",
-    start: async () => {
-      setInterval(async () => {
-        try {
-          await redis.hset(
-            `health:${api.gatewayId}`,
-            "lastSeen",
-            String(Date.now()),
-          );
-          await redis.expire(`health:${api.gatewayId}`, 30);
+    api.registerService({
+      id: "health-heartbeat",
+      start: async () => {
+        setInterval(async () => {
+          try {
+            await redis.hset(
+              `health:${gatewayId}`,
+              "lastSeen",
+              String(Date.now()),
+            );
+            await redis.expire(`health:${gatewayId}`, 30);
 
-          // Aggregate health from all gateways
-          const keys = await redis.keys("health:*");
-          const healthData = [];
-          for (const key of keys) {
-            const data = await redis.hgetall(key);
-            healthData.push({ gateway: key.replace("health:", ""), ...data });
+            // Aggregate health from all gateways
+            const keys = await redis.keys("health:*");
+            const healthData = [];
+            for (const key of keys) {
+              const data = await redis.hgetall(key);
+              healthData.push({ gateway: key.replace("health:", ""), ...data });
+            }
+
+            await redis.set(
+              "health:aggregate",
+              JSON.stringify({
+                gateways: healthData,
+                totalHealthy: healthData.filter(
+                  (g) => g.status === "healthy",
+                ).length,
+                updatedAt: Date.now(),
+              }),
+              "EX",
+              30,
+            );
+          } catch {
+            // Heartbeat failure is non-fatal; next interval will retry
           }
-
-          await redis.set(
-            "health:aggregate",
-            JSON.stringify({
-              gateways: healthData,
-              totalHealthy: healthData.filter(
-                (g) => g.status === "healthy",
-              ).length,
-              updatedAt: Date.now(),
-            }),
-            "EX",
-            30,
-          );
-        } catch {
-          // Heartbeat failure is non-fatal; next interval will retry
-        }
-      }, interval);
-    },
-  });
-}
+        }, interval);
+      },
+    });
+  },
+});
