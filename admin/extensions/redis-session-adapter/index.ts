@@ -22,7 +22,7 @@ export default definePluginEntry({
     const lockTtl = cfg.lockTtlMs ?? 30000;
     const sessionTtlDays = cfg.sessionTtlDays ?? 7;
 
-    api.registerHook(
+    api.on(
       "gateway_start",
       (async () => {
         await redis.hset(`health:${gatewayId}`, {
@@ -32,10 +32,10 @@ export default definePluginEntry({
         });
         await redis.expire(`health:${gatewayId}`, 30);
       }) as never,
-      { name: "redis-session-adapter.gateway_start", priority: 90 } as never,
+      { priority: 90 },
     );
 
-    api.registerHook(
+    api.on(
       "session_start",
       (async (ctx: unknown) => {
         const c = ctx as Record<string, unknown>;
@@ -52,10 +52,10 @@ export default definePluginEntry({
         }
         return undefined;
       }) as never,
-      { name: "redis-session-adapter.session_start", priority: 90 } as never,
+      { priority: 90 },
     );
 
-    api.registerHook(
+    api.on(
       "session_end",
       (async (ctx: unknown) => {
         const c = ctx as Record<string, unknown>;
@@ -76,16 +76,16 @@ export default definePluginEntry({
           await lock.unlock();
         }
       }) as never,
-      { name: "redis-session-adapter.session_end", priority: 90 } as never,
+      { priority: 90 },
     );
 
-    api.registerHook(
+    api.on(
       "gateway_stop",
       (async () => {
         await redis.hdel(`health:${gatewayId}`, "status", "sessions");
         redis.disconnect();
       }) as never,
-      { name: "redis-session-adapter.gateway_stop", priority: 90 } as never,
+      { priority: 90 },
     );
   },
 });

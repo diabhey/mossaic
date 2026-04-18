@@ -17,7 +17,7 @@ export default definePluginEntry({
     const redis = new Redis(cfg.redisUrl);
     const interval = cfg.heartbeatIntervalMs ?? 15000;
 
-    api.registerHook(
+    api.on(
       "gateway_start",
       (async () => {
         await redis.hset(`health:${gatewayId}`, {
@@ -27,7 +27,7 @@ export default definePluginEntry({
         });
         await redis.expire(`health:${gatewayId}`, 30);
       }) as never,
-      { name: "health-reporter.gateway_start", priority: 50 } as never,
+      { priority: 50 },
     );
 
     api.registerService({

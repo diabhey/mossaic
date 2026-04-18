@@ -26,7 +26,7 @@ export default definePluginEntry({
       return count
     `;
 
-    api.registerHook(
+    api.on(
       "message_received",
       (async (ctx: unknown) => {
         const c = ctx as Record<string, unknown>;
@@ -43,7 +43,7 @@ export default definePluginEntry({
           };
         }
       }) as never,
-      { name: "rate-limiter.message_received", priority: 100 } as never,
+      { priority: 100 },
     );
   },
 });
