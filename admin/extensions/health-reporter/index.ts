@@ -20,6 +20,7 @@ export default definePluginEntry({
     api.on(
       "gateway_start",
       (async () => {
+        api.logger.info("[HOOK-FIRE] health-reporter.gateway_start");
         await redis.hset(`health:${gatewayId}`, {
           startedAt: String(Date.now()),
           status: "healthy",
@@ -35,6 +36,7 @@ export default definePluginEntry({
       start: async () => {
         setInterval(async () => {
           try {
+            api.logger.info("[HEARTBEAT] health-reporter tick");
             await redis.hset(
               `health:${gatewayId}`,
               "lastSeen",

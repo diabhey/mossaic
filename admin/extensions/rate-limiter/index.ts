@@ -30,6 +30,9 @@ export default definePluginEntry({
       "message_received",
       (async (ctx: unknown) => {
         const c = ctx as Record<string, unknown>;
+        api.logger.info(
+          `[HOOK-FIRE] rate-limiter.message_received keys=${JSON.stringify(Object.keys(c))}`,
+        );
         const userId = c.userId as string;
         if (!userId) return;
 

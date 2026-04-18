@@ -25,6 +25,7 @@ export default definePluginEntry({
     api.on(
       "gateway_start",
       (async () => {
+        api.logger.info("[HOOK-FIRE] redis-session-adapter.gateway_start");
         await redis.hset(`health:${gatewayId}`, {
           startedAt: String(Date.now()),
           status: "healthy",
@@ -39,6 +40,9 @@ export default definePluginEntry({
       "session_start",
       (async (ctx: unknown) => {
         const c = ctx as Record<string, unknown>;
+        api.logger.info(
+          `[HOOK-FIRE] redis-session-adapter.session_start keys=${JSON.stringify(Object.keys(c))}`,
+        );
         const sessionKey = c.sessionKey as string;
         const lock = await redlock.lock(
           `lock:session:${sessionKey}`,
@@ -59,6 +63,9 @@ export default definePluginEntry({
       "session_end",
       (async (ctx: unknown) => {
         const c = ctx as Record<string, unknown>;
+        api.logger.info(
+          `[HOOK-FIRE] redis-session-adapter.session_end keys=${JSON.stringify(Object.keys(c))}`,
+        );
         const sessionKey = c.sessionKey as string;
         const session = c.session as Record<string, unknown>;
 
@@ -82,6 +89,7 @@ export default definePluginEntry({
     api.on(
       "gateway_stop",
       (async () => {
+        api.logger.info("[HOOK-FIRE] redis-session-adapter.gateway_stop");
         await redis.hdel(`health:${gatewayId}`, "status", "sessions");
         redis.disconnect();
       }) as never,
