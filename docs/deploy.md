@@ -101,6 +101,31 @@ the browser widget meets it inside a LiveKit room hosted by Moss. No
 inbound ports, no droplet, no container you have to host. The web
 tier on Vercel mints the LiveKit access token; Moss runs the worker.
 
+### Dockerfile
+
+`moss-agent deploy` wraps `lk agent deploy`, which requires a local
+`Dockerfile` + `.dockerignore` as the build recipe it ships to Moss's
+remote builder. Both files are committed in `voice-agent/`. Two
+deviations from the stock `lk agent dockerfile` template — do not
+regenerate without re-applying these:
+
+- **Base image is `trixie-slim`, not `bookworm-slim`.** `bookworm`
+  ships glibc 2.36; `inferedge-moss-core==0.8.7` only publishes
+  `manylinux_2_38` wheels, so the template fails at `uv sync` with
+  "doesn't have a source distribution or wheel for the current
+  platform". `trixie` (Debian 13, glibc 2.41) resolves it.
+- **No `RUN uv run agent.py download-files` step.** The template
+  pre-downloads ML models at build time, but `agent.py` calls
+  `MossConfig.from_platform()` at module import, which requires
+  runtime secrets that aren't available during the build. The
+  step fails with `RuntimeError: Missing MOSS_PROJECT_ID or
+  MOSS_PROJECT_KEY`. Models download on first cold start instead;
+  the tradeoff is a slightly slower first invocation.
+
+If you need to regenerate (e.g., after an `lk` upgrade ships a new
+template), use `lk agent dockerfile --overwrite` and re-apply both
+changes before deploying.
+
 ### Deploy
 
 ```bash
@@ -129,6 +154,33 @@ moss-agent deploy
 
 The first deploy takes a minute or two for the image build. Follow-up
 deploys are faster.
+
+### Push runtime secrets
+
+`moss-agent deploy` ships **code only**. The runtime worker reads env
+vars from LiveKit's secret store, not from the local `.env` — that
+file is consumed by the CLI on your machine, not by the deployed
+agent. After the first deploy, and any time you add a new env var to
+`agent.py`, push the secrets through `lk`:
+
+```bash
+# from voice-agent/
+lk agent list                                    # note the agent ID (CA_...)
+lk agent update-secrets \
+  --id CA_xxxxxxxxxxxx \
+  --secrets-file .env \
+  --ignore-empty-secrets
+```
+
+`--ignore-empty-secrets` skips unset keys in `.env`. `--overwrite`
+lets you update values that were already pushed. Without this step
+the worker starts but crashes on the first live session with
+`RuntimeError: <KEY> not set`.
+
+The Moss platform auto-injects `MOSS_PROJECT_ID/KEY/VOICE_AGENT_ID`
+for you. Everything else `agent.py` reads (`MOSS_INDEX_NAME`,
+`DATABASE_URL`, provider keys like `DEEPGRAM_API_KEY` /
+`CARTESIA_API_KEY`) has to be pushed explicitly.
 
 ### Verify
 
@@ -202,8 +254,9 @@ services across clients. Register mossaic in
 **Deploy topology on the droplet.** Mossaic follows the same pattern
 as `diabhey/mosaic/deploy/bootstrap.sh` — OpenClaw runs as a host-level
 npm-installed binary under a `mossaic-admin.service` systemd unit.
-There are **no production containers for admin, web, or voice-agent**
-— admin runs as a single systemd unit on the host.
+Admin and web ship with **no containers at all**; the voice agent
+ships a `voice-agent/Dockerfile` that Moss's remote builder consumes,
+but you never host or run that container yourself.
 
 The full end-to-end flow:
 

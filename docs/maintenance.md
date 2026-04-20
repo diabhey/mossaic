@@ -25,10 +25,17 @@ log source.
 ```bash
 cd /opt/openclaw/repo
 git pull
-sudo bash scripts/bootstrap.sh          # idempotent; re-renders ~/.openclaw/openclaw.json
+./scripts/bootstrap.sh \
+  --age-key ~/.config/oc-secrets/age-key.txt \
+  --client mossaic                      # idempotent; re-renders ~/.openclaw/openclaw.json
 sudo systemctl restart mossaic-admin
 journalctl -u mossaic-admin -f --since "1 minute ago"
 ```
+
+The `--age-key` path is argus's default; swap it for wherever your
+age private key actually lives. If you have a pre-populated `.env`
+at the repo root (no sops), bootstrap skips decryption and the flag
+is still required but unused.
 
 `bootstrap.sh` is idempotent — re-running it reseeds the OpenClaw
 config and re-sed-substitutes `${SLACK_KNOWLEDGE_CHANNEL_ID}`. It
