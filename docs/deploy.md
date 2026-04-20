@@ -561,6 +561,45 @@ don't need to pre-install them on the host.
 
 ## Troubleshooting
 
+### Voice agent
+
+**Agent crashes mid-session with `RuntimeError: <KEY> not set`**
+(e.g. `MOSS_INDEX_NAME not set`) — secrets aren't in LiveKit's
+secret store. `moss-agent deploy` never pushes `.env`; you have to
+do it separately. `lk agent secrets --id CA_xxx` lists what's
+currently there; `lk agent update-secrets --id CA_xxx
+--secrets-file .env --ignore-empty-secrets` pushes the rest. Add
+`--overwrite` if you're rotating a value.
+
+**Deploy fails with `unable to deploy agent: an error occurred while
+building your agent`, no `[build N/M]` stages in output** —
+`Dockerfile` or `.dockerignore` is missing from `voice-agent/`.
+`lk agent deploy` aborts before reaching the remote builder when
+the build context has no recipe. Regenerate with `lk agent
+dockerfile` and re-apply the two mossaic-specific deviations (see
+[Dockerfile](#dockerfile) above).
+
+**Build fails at `uv sync --locked` with "Distribution
+`inferedge-moss-core` ... doesn't have a source distribution or
+wheel for the current platform"** — `Dockerfile` is on `bookworm-
+slim` (glibc 2.36). `inferedge-moss-core==0.8.7` only ships
+`manylinux_2_38` wheels. Switch the base image to `trixie-slim`.
+
+**Build fails at `RUN uv run "agent.py" download-files` with
+`RuntimeError: Missing MOSS_PROJECT_ID or MOSS_PROJECT_KEY`** —
+`agent.py` calls `MossConfig.from_platform()` at module import, and
+Moss secrets aren't available during the remote build. Delete the
+`download-files` RUN step from the `Dockerfile`; models will
+download on the first cold start instead.
+
+**`no agent deployments found` when running `moss-agent logs`
+immediately after a successful deploy** — LiveKit's logs API takes
+~30–60s to catch up with a new deploy. Wait and retry. If it
+persists for several minutes the deploy actually failed silently;
+check `moss-agent logs --log-type build` for build-side errors.
+
+### Admin
+
 **`permission denied (publickey)` when cloning** — the host's SSH
 key isn't registered with the `diabhey/mossaic` repo. On argus-
 provisioned droplets this is automatic via `gh ssh-key add`. For

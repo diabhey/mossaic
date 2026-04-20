@@ -75,11 +75,131 @@ Both surfaces point at the **same `MOSS_PROJECT_ID` and `MOSS_INDEX_NAME`**. The
 
 ## Data flow
 
-A customer lands on `web/` and clicks *Start conversation*. The page hits the `/api/connection-details` route, which calls `@moss-tools/voice-server` to mint a short-lived participant token against the Moss platform and returns the platform WebSocket URL. The browser opens a WebRTC room on the Moss voice runtime and starts publishing microphone audio. The Python agent in `voice-agent/` is already sitting in the Moss worker pool — `MossAgentSession` fetched its STT/LLM/TTS config from the platform at boot, so the same binary would work with any supported provider without a redeploy. The platform dispatches it into the room. As the customer speaks, the platform-resolved STT streams partial transcripts to the agent. When the turn detector agrees the turn is complete, `on_user_turn_completed` fires. The agent takes the finalized user text, runs `MossClient.query(index, text, alpha=0.8, top_k=5)`, and — because Moss returns in under ten milliseconds — has the top documents in hand before the LLM has even been called. It injects those documents as a system message into the chat context, publishes the per-turn Moss latency to the browser over the data channel (so the live sparkline updates in front of the customer), then lets the normal LLM turn proceed. The LLM response streams into TTS and the platform pushes the audio frames to the browser. The customer hears a grounded answer with no perceptible delay.
+### Customer voice turn
 
-Meanwhile, in a Slack channel, an employee pastes a new PDF. The OpenClaw gateway routes the message to the concierge agent, which calls `moss_add_docs` through the `moss-knowledge` extension. The extension chunks the doc, embeds it, and writes it back to the same Moss index the voice agent is querying. On the next customer turn, that content is already live. No deploy, no cache bust, no handoff.
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Browser
+    participant Web as web/<br/>(Vercel)
+    participant MossVoice as Moss voice runtime<br/>(WebRTC + STT/LLM/TTS)
+    participant Agent as voice-agent/<br/>(Python worker)
+    participant MossIdx as Moss index
+    participant Neon
 
-The Alpha Slider is the same story in miniature: the browser drags a slider, a debounced server action calls Moss with a new `alpha`, and the playground shows the re-ranked results. One index, one key, one re-rank.
+    Browser->>Web: POST /api/connection-details
+    Web->>MossVoice: @moss-tools/voice-server mint token
+    MossVoice-->>Web: ws_url + participant token
+    Web-->>Browser: ws_url + token
+    Browser->>MossVoice: WebRTC room join + mic audio
+    MossVoice->>Agent: dispatch into room (worker already registered)
+    Browser->>MossVoice: speech
+    MossVoice->>Agent: STT partials → on_user_turn_completed
+    Agent->>MossIdx: query(alpha=0.8, top_k=5)
+    MossIdx-->>Agent: top-k docs (sub-10ms)
+    Agent->>Browser: data-channel: Moss latency (live sparkline)
+    Agent->>MossVoice: LLM turn with docs injected as system msg
+    MossVoice-->>Browser: TTS audio stream
+    Agent->>Neon: append turn to voice_sessions.turns (JSONB)
+    Note over Agent,Neon: on room disconnect,<br/>agent finalizes ended_at
+```
+
+A customer lands on `web/` and clicks *Start conversation*. The page
+hits `/api/connection-details`, which calls `@moss-tools/voice-server`
+to mint a short-lived participant token and returns the platform
+WebSocket URL. The browser opens a WebRTC room on the Moss voice
+runtime. The Python worker in `voice-agent/` is already registered —
+`MossAgentSession` fetched STT/LLM/TTS config from the platform at
+boot — and Moss dispatches it into the room. When the turn detector
+fires, `on_user_turn_completed` runs `MossClient.query(…)` and
+injects the top-k as a system message before the LLM turn proceeds.
+Because Moss returns in sub-10ms, retrieval completes before the LLM
+has even been called. Per-turn latency is published to the browser
+via the data channel so the live sparkline updates in front of the
+customer. Each turn is also appended to a `voice_sessions` row in
+Neon (JSONB), finalized on room disconnect.
+
+### Employee Slack turn
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Slack
+    participant OC as admin/<br/>OpenClaw gateway
+    participant RL as rate-limiter<br/>(in-process)
+    participant Agent as concierge agent
+    participant MK as moss-knowledge<br/>plugin
+    participant NS as neon-sql<br/>plugin
+    participant MossIdx as Moss index
+    participant Neon
+
+    Slack->>OC: Socket Mode: @Mossaic message
+    OC->>RL: check quota (per-user sliding window)
+    RL-->>OC: allow / cooldown
+    OC->>Agent: dispatch turn (per channel,peer session)
+    Agent->>MK: moss_index / moss_add_docs / moss_query
+    MK->>MossIdx: read or write
+    MossIdx-->>MK: results / ack
+    Agent->>NS: neon_sql(SELECT …)
+    NS->>Neon: read-only SQL (2s statement timeout)
+    Neon-->>NS: rows
+    NS-->>Agent: JSON rows
+    Agent-->>OC: formatted reply
+    OC-->>Slack: post to thread
+    Note over MossIdx: writes land in the same index<br/>the voice agent queries — no redeploy
+```
+
+Meanwhile, in a Slack channel, an employee posts `@Mossaic` with a
+query or attaches a new PDF. OpenClaw routes the message to the
+concierge agent after the rate-limiter clears it. The agent calls
+one or more tools: `moss_add_docs` to index, `moss_query` to
+retrieve, or `neon_sql` for read-only analytics against the same
+Neon `voice_sessions` table the voice-agent writes. Writes land in
+the same Moss index the voice agent is querying, so an indexed
+document is live on the next customer turn. No deploy, no cache
+bust.
+
+The Alpha Slider on `web/` is the same shape in miniature: a
+debounced server action calls Moss with a new `alpha`, and the
+playground shows re-ranked results. One index, one key, one re-rank.
+
+### Voice-agent deploy
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Dev as Developer
+    participant MA as moss-agent CLI
+    participant MP as Moss platform API
+    participant LK as lk CLI
+    participant Builder as Moss remote builder
+    participant Runtime as LiveKit agent runtime
+
+    Dev->>MA: moss-agent deploy
+    MA->>MP: fetch deployment credentials (project/voice-agent ID)
+    MP-->>MA: livekit_url + api_key + api_secret + agent_id
+    MA->>MA: write temp livekit.toml
+    MA->>LK: lk agent deploy --silent --yes
+    LK->>Builder: upload Dockerfile + context
+    Builder->>Builder: docker build (uv sync, COPY, …)
+    Builder-->>LK: image digest
+    LK->>Runtime: deploy image → register worker
+    Runtime-->>LK: ok
+    LK-->>MA: ok
+    MA-->>Dev: ✓ Deployment successful
+
+    Note over Dev,Runtime: Secrets are a separate step.<br/>moss-agent deploy ships code only —<br/>run lk agent update-secrets to push .env<br/>to the runtime secret store.
+```
+
+`moss-agent deploy` is a thin wrapper: it fetches LiveKit credentials
+from the Moss platform, writes a temporary `livekit.toml`, and
+invokes `lk agent deploy`. `lk` ships the local `Dockerfile` +
+context to Moss's remote builder, which builds the image, registers
+it as a worker, and brings it live. Crucially, **runtime env vars
+are a separate concern** — they live in LiveKit's secret store and
+must be pushed via `lk agent update-secrets`, not through `.env` or
+`moss-agent deploy`. See [`deploy.md`](./deploy.md) for the
+command.
 
 ## Scaling and deploy
 
