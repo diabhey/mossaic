@@ -34,6 +34,15 @@ journalctl -u mossaic-admin -f --since "1 minute ago"
 config and re-sed-substitutes `${SLACK_KNOWLEDGE_CHANNEL_ID}`. It
 does not touch Neon or Moss.
 
+**Restart semantics.** Session state lives in-process, not in Redis
+(the admin surface is a single systemd unit with no external
+session store by design). A `systemctl restart mossaic-admin`
+therefore drops every in-flight Slack thread — users mid-turn get
+no reply and have to re-ask. The per-user rate-limiter counter
+resets on restart for the same reason. Prefer redeploying during
+quiet hours and post a heads-up in the knowledge channel if you're
+restarting during the workday.
+
 ### Healthy-boot log markers
 
 A clean start shows all of these within the first ~10s:

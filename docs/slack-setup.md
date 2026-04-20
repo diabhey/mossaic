@@ -4,10 +4,10 @@ Step-by-step to get the Mossaic admin surface talking to your Slack
 workspace over Socket Mode. Total time: about five minutes.
 
 You will end the walkthrough with three new env values — drop them
-into `.env` (root, for docker-compose) or `admin/.env` (for running
-OpenClaw directly):
+into the repo-root `.env` (picked up by `bootstrap.sh` and sops) or
+`admin/.env` if you're running OpenClaw directly for local dev:
 
-```
+```bash
 SLACK_APP_TOKEN=xapp-...
 SLACK_BOT_TOKEN=xoxb-...
 SLACK_KNOWLEDGE_CHANNEL_ID=C0123456789

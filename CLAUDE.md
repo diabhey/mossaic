@@ -35,4 +35,4 @@ Two trust surfaces sharing one Moss index:
 - `@livekit/components-react` — LiveKit voice UI components
 - `livekit-agents` — Python agent framework
 - `@anthropic-ai/sdk` — for text chat fallback (web/ only)
-- OpenClaw — admin gateway (installed globally or via Docker)
+- OpenClaw — admin gateway (installed globally via npm on the droplet)
