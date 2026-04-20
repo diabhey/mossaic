@@ -13,17 +13,71 @@ they ship lands in the voice agent's next turn without a redeploy.
 
 ## Architecture
 
-```
-Customer (web)   ──► Voice widget     ──► MossAgentSession ──► Moss index (read)
-                                                              ▲
-Employee (Slack) ──► OpenClaw gateway ──► moss-knowledge  ────┘ (read + write)
-                                       └► neon-sql      ──► Neon Postgres
+Two trust surfaces, one shared Moss project. Subgraphs are grouped by
+deploy target — each is where the code physically runs. Moss-owned
+nodes are highlighted.
+
+```mermaid
+flowchart LR
+    Customer(["Customer<br/>(browser)"])
+    Employee(["Employee<br/>(Slack)"])
+
+    subgraph Vercel["Vercel · web/"]
+        direction TB
+        Landing["Landing page<br/>voice widget · Alpha Slider"]
+        TokenAPI["/api/connection-details<br/>token mint"]
+        SearchAction["searchMoss<br/>server action"]
+    end
+
+    subgraph MossPlatform["Moss platform (managed)"]
+        direction TB
+        VoiceRT["Voice runtime<br/>WebRTC · STT · LLM · TTS"]
+        VA["voice-agent/<br/>MossAgentSession<br/>(Python worker)"]
+        MossIdx[("Moss index<br/>hybrid · sub-10ms")]
+    end
+
+    subgraph Droplet["DigitalOcean droplet · admin/"]
+        direction TB
+        OC["OpenClaw gateway<br/>systemd · Socket Mode"]
+        subgraph Plugins["extensions/"]
+            direction LR
+            RL["rate-limiter"]
+            MK["moss-knowledge"]
+            NS["neon-sql"]
+        end
+        OC --> RL
+        OC --> MK
+        OC --> NS
+    end
+
+    Slack(["Slack workspace"])
+    Neon[("Neon Postgres<br/>voice_sessions")]
+
+    Customer --> Landing
+    Landing --> TokenAPI
+    TokenAPI -->|"mint token"| VoiceRT
+    Landing <-->|"WebRTC"| VoiceRT
+    VoiceRT <--> VA
+    Landing --> SearchAction
+    SearchAction -->|"read"| MossIdx
+    VA -->|"read · alpha=0.8"| MossIdx
+    VA -->|"write per-session"| Neon
+
+    Employee --> Slack
+    Slack <-->|"Socket Mode"| OC
+    MK -->|"read + write"| MossIdx
+    NS -->|"read-only"| Neon
+
+    classDef moss fill:#0f3d2e,color:#fff,stroke:#2bbc8a,stroke-width:2px
+    class MossIdx,VoiceRT,VA moss
 ```
 
-Two trust surfaces, one shared Moss project. Knowledge flows
-admin → Moss → public with no redeploy. See
-[`docs/system-design.md`](./docs/system-design.md) for the full
-diagram and trust-boundary discussion.
+Knowledge flows admin → Moss → public with no redeploy: a doc indexed
+by `moss-knowledge` in Slack is live on the next customer voice turn.
+The boundary between public and admin is at the *capability* layer
+(which SDK methods each surface may call), not the data layer. See
+[`docs/system-design.md`](./docs/system-design.md) for per-turn
+sequence diagrams and the full trust-boundary discussion.
 
 ## Project layout
 
