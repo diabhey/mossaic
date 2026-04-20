@@ -103,7 +103,7 @@ OpenClaw logs should show:
 
 ```
 [moss-knowledge] registered (project: proj_..., index: ..., searchMode: default, scoreThreshold: 0)
-[moss-knowledge] service started (project: proj_..., index: ..., autoIndex: true)
+[moss-knowledge] service started (project: proj_..., index: ..., autoIndex: false)
 [moss-knowledge] index "..." loaded into memory
 Slack socket-mode connection established
 ```
@@ -168,7 +168,7 @@ Two things to keep in mind when choosing:
 
 - **Tool-use quality matters more than raw speed.** The concierge has
   to pick between `moss_index`, `moss_query`, `moss_delete`,
-  `web_fetch`, `read_pdf`, and `neon_sql` on every turn. Models that
+  `web_fetch`, and `neon_sql` on every turn. Models that
   are weak at tool dispatch will call the wrong thing or hallucinate
   parameters. Sonnet-class, GPT-4-class, and larger local models
   (≥70B) are the safe choices here.

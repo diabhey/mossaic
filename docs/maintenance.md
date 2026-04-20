@@ -116,9 +116,10 @@ to least hardening:
 ### Secrets
 
 `.env` on the droplet is decrypted by sops at bootstrap time (see
-[`deploy.md § Secrets`](./deploy.md#secrets--sops)). Rotation steps:
+[`deploy.md § Sops-encrypted env`](./deploy.md#sops-encrypted-env)).
+Rotation steps:
 
-- Rotate a single key: edit `infra/.env.sops.enc` locally with
+- Rotate a single key: edit `.env.enc` at the repo root locally with
   `sops`, commit, `git pull` on the droplet, re-run `bootstrap.sh`,
   `systemctl restart mossaic-admin`.
 - Rotate sops/age keys themselves: update `.sops.yaml`, re-encrypt,
