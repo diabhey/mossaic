@@ -45,9 +45,19 @@ const neonSqlPlugin = {
       label: "Neon SQL",
       description:
         "Execute a read-only SQL query against the Neon serverless Postgres database. " +
-        "Only SELECT statements are allowed. " +
-        "Tables: voice_sessions (room_name, started_at, ended_at, turn_count, " +
-        "turns jsonb — per-turn user/moss_ms/hits log).",
+        "Only SELECT and WITH (read-only CTE) statements are allowed. A single " +
+        "trailing `;` is tolerated; multi-statement queries are rejected.\n\n" +
+        "Schema (this is the only table; do not reference any other):\n" +
+        "  voice_sessions\n" +
+        "    room_name    text         primary key\n" +
+        "    started_at   timestamptz\n" +
+        "    ended_at     timestamptz  (null while the session is still active)\n" +
+        "    turn_count   integer\n" +
+        "    turns        jsonb        array of per-turn objects\n\n" +
+        "Each element of `turns` has shape: { user: text, moss_ms: number, " +
+        "hits: int, top_doc_ids: text[], top_scores: number[], at: timestamptz, " +
+        "error?: bool }. Use jsonb operators (->, ->>, jsonb_array_elements) " +
+        "to query inside `turns`.",
       parameters: Type.Object({
         query: Type.String({ description: "SQL SELECT query to execute" }),
         params: Type.Optional(
