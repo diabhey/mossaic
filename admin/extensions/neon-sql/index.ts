@@ -62,12 +62,14 @@ const neonSqlPlugin = {
 
         // Multi-statement queries (`SELECT 1; DELETE ...`) would pass
         // the SELECT/WITH prefix check and run both statements under
-        // `pg`. Reject any unquoted `;` to kill that vector. We also
-        // strip out quoted strings first so a literal `;` in a value
-        // doesn't false-positive.
+        // `pg`. Reject any unquoted `;`, but tolerate one trailing
+        // `;` since LLMs often append it and it's harmless. Strip
+        // quoted strings first so a literal `;` in a value doesn't
+        // false-positive.
         const stripped = query
           .replace(/'(?:[^'\\]|\\.)*'/g, "''")
-          .replace(/"(?:[^"\\]|\\.)*"/g, '""');
+          .replace(/"(?:[^"\\]|\\.)*"/g, '""')
+          .replace(/\s*;\s*$/, "");
         if (stripped.includes(";")) {
           return {
             content: [
