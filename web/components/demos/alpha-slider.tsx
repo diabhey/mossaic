@@ -7,7 +7,6 @@ const DEBOUNCE_MS = 160;
 
 export function AlphaSlider() {
   const [query, setQuery] = useState("");
-  const [alpha, setAlpha] = useState(0.5);
   const [results, setResults] = useState<SearchResult[]>([]);
   const [isPending, startTransition] = useTransition();
   const [clientMs, setClientMs] = useState<number | null>(null);
@@ -15,7 +14,7 @@ export function AlphaSlider() {
   const [error, setError] = useState<string | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const runSearch = useCallback((q: string, a: number) => {
+  const runSearch = useCallback((q: string) => {
     if (!q.trim()) {
       setResults([]);
       setClientMs(null);
@@ -25,7 +24,7 @@ export function AlphaSlider() {
     const start = performance.now();
     startTransition(async () => {
       try {
-        const res = await searchMoss(q, { topK: 10, alpha: a });
+        const res = await searchMoss(q, { topK: 10 });
         setClientMs(Math.round(performance.now() - start));
         setServerMs(res.timeTakenInMs ?? null);
         setResults(res.results);
@@ -38,9 +37,9 @@ export function AlphaSlider() {
   }, []);
 
   const scheduleSearch = useCallback(
-    (q: string, a: number) => {
+    (q: string) => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
-      debounceRef.current = setTimeout(() => runSearch(q, a), DEBOUNCE_MS);
+      debounceRef.current = setTimeout(() => runSearch(q), DEBOUNCE_MS);
     },
     [runSearch]
   );
@@ -54,31 +53,14 @@ export function AlphaSlider() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    runSearch(query, alpha);
-  };
-
-  const handleAlphaChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const next = parseFloat(e.target.value);
-    setAlpha(next);
-    if (query.trim()) scheduleSearch(query, next);
+    runSearch(query);
   };
 
   const handleQueryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const next = e.target.value;
     setQuery(next);
-    scheduleSearch(next, alpha);
+    scheduleSearch(next);
   };
-
-  const alphaLabel =
-    alpha === 0
-      ? "pure BM25"
-      : alpha === 1
-        ? "pure vector"
-        : alpha < 0.5
-          ? "keyword-leaning"
-          : alpha > 0.5
-            ? "semantic-leaning"
-            : "balanced hybrid";
 
   return (
     <div className="flex flex-col gap-6">
@@ -98,27 +80,6 @@ export function AlphaSlider() {
           {isPending ? "Searching" : "Search"}
         </button>
       </form>
-
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between text-xs font-mono text-neutral-500">
-          <span>0.0 BM25</span>
-          <span className="text-neutral-400">
-            alpha <span className="text-fuchsia-400">{alpha.toFixed(2)}</span>{" "}
-            <span className="text-neutral-600">· {alphaLabel}</span>
-          </span>
-          <span>1.0 Vector</span>
-        </div>
-        <input
-          type="range"
-          min="0"
-          max="1"
-          step="0.05"
-          value={alpha}
-          onChange={handleAlphaChange}
-          className="h-2 w-full cursor-pointer appearance-none rounded-full bg-gradient-to-r from-violet-500/40 via-neutral-700 to-pink-500/50 accent-fuchsia-400"
-          aria-label="Hybrid search alpha"
-        />
-      </div>
 
       {error && (
         <div className="rounded-lg border border-red-900/50 bg-red-950/40 px-4 py-2 text-sm text-red-300">

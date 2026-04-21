@@ -24,12 +24,12 @@ export default function Home() {
       <section className="mx-auto w-full max-w-4xl px-4 pb-32">
         <div className="mb-8">
           <h2 className="text-balance text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-            Hybrid search playground
+            Hybrid search
           </h2>
           <p className="mt-3 text-sm text-neutral-400 sm:text-base">
-            Slide from pure keyword (BM25) to pure semantic (vector) and watch
-            Moss re-rank results in real time. The alpha parameter is the only
-            thing that changes.
+            The same Moss index that grounds the voice agent, queried directly
+            from the browser. Hybrid retrieval at a fixed default
+            (alpha=0.5) — balanced BM25 and vector.
           </p>
         </div>
         <div className="rounded-2xl border border-neutral-800 bg-neutral-900/40 p-6 sm:p-8">

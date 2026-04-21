@@ -1,15 +1,26 @@
 # Mossaic
 
 Voice-first developer showcase for [Moss](https://moss.dev) semantic
-search, with an OpenClaw admin surface on Slack.
+search, paired with an OpenClaw-powered enterprise backend for the
+employees who curate the knowledge.
+
+The public surface is a landing page where a customer clicks one
+button, talks to a voice agent, and hears answers grounded in Moss in
+sub-10ms. The employee surface is OpenClaw: not just a Slack bot, but
+the full enterprise backend — Moss read+write plus Neon SQL — running
+as a host-level systemd unit on an argus-provisioned VM.
 
 **Live demo:** <https://mossaic-l1m5tx2ov-mossaic.vercel.app/>
 
-A customer on the landing page clicks one button, talks to the voice
-agent, and hears grounded answers retrieved from Moss in sub-10ms. An
-employee in Slack runs the same Moss index through an OpenClaw
-concierge — index docs, inspect jobs, run analytics — and anything
-they ship lands in the voice agent's next turn without a redeploy.
+## Live-update, no redeploy
+
+Employees curate the Moss index through OpenClaw in Slack — adding,
+editing, removing knowledge — and those changes are live on the voice
+agent's next turn. Nothing ships in the software sense: no worker
+rebuild, no agent redeploy, no CI. Employees are updating **data**,
+not releasing code. The boundary between public and employee surfaces
+is at the *capability* layer (which SDK methods each may call), not
+the data layer — they share one Moss project.
 
 ## Architecture
 
@@ -24,7 +35,7 @@ flowchart LR
 
     subgraph Vercel["Vercel · web/"]
         direction TB
-        Landing["Landing page<br/>voice widget · Alpha Slider"]
+        Landing["Landing page<br/>voice widget · hybrid-search demo"]
         TokenAPI["/api/connection-details<br/>token mint"]
         SearchAction["searchMoss<br/>server action"]
     end
@@ -36,7 +47,7 @@ flowchart LR
         MossIdx[("Moss index<br/>hybrid · sub-10ms")]
     end
 
-    subgraph Droplet["DigitalOcean droplet · admin/"]
+    subgraph Droplet["argus-provisioned VM · admin/"]
         direction TB
         OC["OpenClaw gateway<br/>systemd · Socket Mode"]
         subgraph Plugins["extensions/"]
@@ -53,95 +64,107 @@ flowchart LR
     Slack(["Slack workspace"])
     Neon[("Neon Postgres<br/>voice_sessions")]
 
-    Customer --> Landing
-    Landing --> TokenAPI
-    TokenAPI -->|"mint token"| VoiceRT
-    Landing <-->|"WebRTC"| VoiceRT
-    VoiceRT <--> VA
-    Landing --> SearchAction
-    SearchAction -->|"read"| MossIdx
-    VA -->|"read · alpha=0.8"| MossIdx
-    VA -->|"write per-session"| Neon
+    Customer -->|"V1 · open"| Landing
+    Landing -->|"V2 · request token"| TokenAPI
+    TokenAPI -->|"V3 · mint"| VoiceRT
+    Landing <-->|"V4 · WebRTC (audio)"| VoiceRT
+    VoiceRT <-->|"V5 · dispatch + turns"| VA
+    VA -->|"V6 · retrieve · alpha=0.8"| MossIdx
+    VA -->|"V7 · log session"| Neon
 
-    Employee --> Slack
-    Slack <-->|"Socket Mode"| OC
-    MK -->|"read + write"| MossIdx
-    NS -->|"read-only"| Neon
+    Landing -->|"S1 · query (parallel)"| SearchAction
+    SearchAction -->|"S2 · read · alpha=0.5"| MossIdx
+
+    Employee -->|"A1 · message"| Slack
+    Slack <-->|"A2 · Socket Mode"| OC
+    MK -->|"A3 · read + write"| MossIdx
+    NS -->|"A4 · read-only SQL"| Neon
 
     classDef moss fill:#0f3d2e,color:#fff,stroke:#2bbc8a,stroke-width:2px
     class MossIdx,VoiceRT,VA moss
 ```
 
-Knowledge flows admin → Moss → public with no redeploy: a doc indexed
-by `moss-knowledge` in Slack is live on the next customer voice turn.
-The boundary between public and admin is at the *capability* layer
-(which SDK methods each surface may call), not the data layer. See
-[`docs/system-design.md`](./docs/system-design.md) for per-turn
-sequence diagrams and the full trust-boundary discussion.
+**Reading the arrows.** Three independent flows share the same Moss
+index, numbered per flow rather than across the whole graph:
+
+- **`V1–V7`** — voice turn. Serial within the turn. Steps `V1–V5` are
+  the one-time connection setup; `V5–V7` repeat on every utterance.
+- **`S1–S2`** — hybrid-search demo. Runs in parallel with the voice
+  flow (both originate from the same landing page but are
+  independent round-trips).
+- **`A1–A4`** — admin. Independent of the public flows entirely.
+  `A3` writes to the same Moss index that `V6` / `S2` read —
+  changes land with no redeploy.
+
+### Per-turn sequence
+
+Flowchart shows topology; this sequence shows the turn-by-turn timing
+— including which steps fan out in parallel:
+
+```mermaid
+sequenceDiagram
+    actor C as Customer
+    participant L as Landing (web/)
+    participant T as /api/connection-details
+    participant VR as Moss Voice runtime
+    participant VA as voice-agent worker
+    participant MI as Moss index
+
+    C->>L: 1. open page
+    L->>T: 2. request token
+    T->>VR: 3. mint LiveKit token
+    T-->>L: 4. token
+    L->>VR: 5. WebRTC connect
+    VR->>VA: 6. dispatch session
+
+    loop per voice turn
+        C->>VR: 7. speech (audio)
+        VR->>VA: 8. transcript (STT)
+
+        par retrieval and search run independently
+            VA->>MI: 9a. retrieve (alpha=0.8)
+            MI-->>VA: 9b. grounded docs (<10ms)
+        and hybrid-search demo (if user is typing)
+            L->>MI: query (alpha=0.5)
+            MI-->>L: results
+        end
+
+        VA->>VA: 10. LLM generate
+        VA->>VR: 11. TTS audio
+        VR-->>C: 12. agent speech
+    end
+```
+
+See [`docs/system-design.md`](./docs/system-design.md) for the full
+trust-boundary discussion and component map.
 
 ## Project layout
 
 ```
 mossaic/
-├── web/                # Next.js 16 landing page + voice widget + Alpha Slider
-├── voice-agent/        # Python MossAgentSession + always-retrieve Moss hook
-├── admin/              # OpenClaw gateway config + extensions (Slack Socket Mode)
-│   └── extensions/     #   moss-knowledge, neon-sql, rate-limiter, …
-├── scripts/            # bootstrap.sh — self-contained admin deploy script
-├── docs/               # deploy, slack-setup, system-design
-└── .sops.yaml          # sops+age creation rules
+├── web/                # Next.js 16 landing page + voice widget + hybrid-search demo (Vercel)
+├── voice-agent/        # Python LiveKit worker — agent.py, Dockerfile, deploy.sh wrapper (Moss-managed)
+├── admin/              # OpenClaw gateway — host-level systemd unit on an argus VM
+│   ├── agents/         #   concierge agent
+│   ├── extensions/     #   moss-knowledge, neon-sql, rate-limiter, opik-openclaw
+│   ├── openclaw.config.json
+│   └── slack-app-manifest.yml
+├── scripts/            # bootstrap.sh, mossaic-admin.service, seed-neon.{sh,sql}
+├── docs/               # deploy, slack-setup, system-design, maintenance, diagrams/
+├── .sops.yaml          # sops+age creation rules (age recipient for sealed env)
+└── .env.enc            # sops-encrypted admin secrets (decrypted on the VM by bootstrap.sh)
 ```
 
 ## Deploy
 
-Three surfaces, each ships independently. Full details in
-[`docs/deploy.md`](./docs/deploy.md).
+Three surfaces, each ships independently:
 
-### web/ → Vercel
+- `web/` → Vercel
+- `voice-agent/` → Moss-managed infra (`./deploy.sh deploy`)
+- `admin/` → your own VM (argus-automated or manual `scripts/bootstrap.sh`)
 
-```bash
-cd web && vercel --prod
-```
-
-Set `MOSS_PROJECT_ID`, `MOSS_PROJECT_KEY`, `MOSS_INDEX_NAME`,
-`MOSS_VOICE_AGENT_ID` in the Vercel project env.
-
-### voice-agent/ → Moss-managed infra
-
-```bash
-cd voice-agent
-cp .env.example .env && $EDITOR .env   # fill the four MOSS_* values
-uv tool install moss-agent-cli
-moss-agent deploy
-```
-
-### admin/ → your own VM
-
-One script handles everything from a bare Ubuntu/Debian host —
-Node 22, sops/age, OpenClaw, extensions, systemd unit. Works with or
-without argus.
-
-**With argus** (automated provisioning):
-
-1. Register mossaic in `~/.config/provision-do/openclaw-clients.json`
-   (see [`docs/deploy.md`](./docs/deploy.md) § "Admin — with argus").
-2. Run `argus`, pick `mossaic`, pick the Node package, let it
-   provision.
-
-**Without argus** (any Ubuntu/Debian host you already have):
-
-```bash
-# On your target host, as a user with passwordless sudo:
-sudo mkdir -p /opt/openclaw && sudo chown "$USER:$USER" /opt/openclaw
-git clone https://github.com/diabhey/mossaic.git /opt/openclaw/repo
-cd /opt/openclaw/repo
-./scripts/bootstrap.sh --age-key /path/to/age-key.txt
-```
-
-`scripts/bootstrap.sh` is idempotent and self-contained: installs
-Node 22 if missing, decrypts `.env.enc`, installs the OpenClaw CLI +
-extensions, installs a systemd unit. Re-run it after any `git pull`
-to pick up changes.
+Full walkthrough — env vars, sops/age workflow, per-surface
+troubleshooting — lives in [`docs/deploy.md`](./docs/deploy.md).
 
 ## Documentation
 

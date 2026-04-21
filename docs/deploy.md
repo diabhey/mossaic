@@ -149,8 +149,20 @@ uv export --format requirements-txt --no-hashes --no-emit-project \
 
 # 4. Deploy. The CLI validates agent.py, uploads the directory to
 #    Moss, builds the image on their side, and starts the worker.
-moss-agent deploy
+./deploy.sh deploy
 ```
+
+`voice-agent/deploy.sh` is a thin wrapper that sources `.env` into the
+environment and execs `moss-agent "$@"` — it exists because the CLI
+itself doesn't auto-load `voice-agent/.env`. If you'd rather skip the
+wrapper, export the vars yourself:
+
+```bash
+set -a && source .env && set +a && moss-agent deploy
+```
+
+Either form works for any `moss-agent` subcommand (`deploy`, `logs`,
+`status`, …).
 
 The first deploy takes a minute or two for the image build. Follow-up
 deploys are faster.
