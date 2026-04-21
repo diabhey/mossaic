@@ -6,26 +6,24 @@ employees who curate the knowledge.
 
 The public surface is a landing page where a customer clicks one
 button, talks to a voice agent, and hears answers grounded in Moss in
-sub-10ms. The employee surface is OpenClaw: not just a Slack bot, but
-the full enterprise backend — Moss read+write plus Neon SQL — running
-as a host-level systemd unit on an argus-provisioned VM.
+sub-10ms. The employee surface is an OpenClaw powered Slack bot in a private Slack Channel, supported by a full enterprise backend - Moss read+write(openclaw plugin) plus Neon SQL(tool) - running as a host-level systemd unit on an provisioned cloud VM.
 
 **Live demo:** <https://mossaic-l1m5tx2ov-mossaic.vercel.app/>
 
 ## Live-update, no redeploy
 
-Employees curate the Moss index through OpenClaw in Slack — adding,
-editing, removing knowledge — and those changes are live on the voice
+Employees curate the Moss index through OpenClaw in Slack - adding,
+editing, removing knowledge - and those changes are live on the voice
 agent's next turn. Nothing ships in the software sense: no worker
 rebuild, no agent redeploy, no CI. Employees are updating **data**,
 not releasing code. The boundary between public and employee surfaces
 is at the *capability* layer (which SDK methods each may call), not
-the data layer — they share one Moss project.
+the data layer - they share one Moss project.
 
 ## Architecture
 
 Two trust surfaces, one shared Moss project. Subgraphs are grouped by
-deploy target — each is where the code physically runs. Moss-owned
+deploy target - each is where the code physically runs. Moss-owned
 nodes are highlighted.
 
 ```mermaid
@@ -87,19 +85,19 @@ flowchart LR
 **Reading the arrows.** Three independent flows share the same Moss
 index, numbered per flow rather than across the whole graph:
 
-- **`V1–V7`** — voice turn. Serial within the turn. Steps `V1–V5` are
+- **`V1–V7`** - voice turn. Serial within the turn. Steps `V1–V5` are
   the one-time connection setup; `V5–V7` repeat on every utterance.
-- **`S1–S2`** — hybrid-search demo. Runs in parallel with the voice
+- **`S1–S2`** - hybrid-search demo. Runs in parallel with the voice
   flow (both originate from the same landing page but are
   independent round-trips).
-- **`A1–A4`** — admin. Independent of the public flows entirely.
-  `A3` writes to the same Moss index that `V6` / `S2` read —
+- **`A1–A4`** - admin. Independent of the public flows entirely.
+  `A3` writes to the same Moss index that `V6` / `S2` read -
   changes land with no redeploy.
 
 ### Per-turn sequence
 
 Flowchart shows topology; this sequence shows the turn-by-turn timing
-— including which steps fan out in parallel:
+- including which steps fan out in parallel:
 
 ```mermaid
 sequenceDiagram
@@ -143,8 +141,8 @@ trust-boundary discussion and component map.
 ```
 mossaic/
 ├── web/                # Next.js 16 landing page + voice widget + hybrid-search demo (Vercel)
-├── voice-agent/        # Python LiveKit worker — agent.py, Dockerfile, deploy.sh wrapper (Moss-managed)
-├── admin/              # OpenClaw gateway — host-level systemd unit on an argus VM
+├── voice-agent/        # Python LiveKit worker - agent.py, Dockerfile, deploy.sh wrapper (Moss-managed)
+├── admin/              # OpenClaw gateway - host-level systemd unit on an argus VM
 │   ├── agents/         #   concierge agent
 │   ├── extensions/     #   moss-knowledge, neon-sql, rate-limiter, opik-openclaw
 │   ├── openclaw.config.json
@@ -163,19 +161,19 @@ Three surfaces, each ships independently:
 - `voice-agent/` → Moss-managed infra (`./deploy.sh deploy`)
 - `admin/` → your own VM (argus-automated or manual `scripts/bootstrap.sh`)
 
-Full walkthrough — env vars, sops/age workflow, per-surface
-troubleshooting — lives in [`docs/deploy.md`](./docs/deploy.md).
+Full walkthrough - env vars, sops/age workflow, per-surface
+troubleshooting - lives in [`docs/deploy.md`](./docs/deploy.md).
 
 ## Documentation
 
-- [`docs/deploy.md`](./docs/deploy.md) — full deploy reference (all
+- [`docs/deploy.md`](./docs/deploy.md) - full deploy reference (all
   three surfaces, argus and manual paths, sops walkthrough,
   troubleshooting).
-- [`docs/slack-setup.md`](./docs/slack-setup.md) — Slack app manifest,
+- [`docs/slack-setup.md`](./docs/slack-setup.md) - Slack app manifest,
   scopes, and bot troubleshooting.
-- [`docs/system-design.md`](./docs/system-design.md) — architecture,
+- [`docs/system-design.md`](./docs/system-design.md) - architecture,
   trust boundaries, component map.
-- [`docs/maintenance.md`](./docs/maintenance.md) — post-deploy tuning,
+- [`docs/maintenance.md`](./docs/maintenance.md) - post-deploy tuning,
   hardening (bind modes), concurrency knobs, moss-knowledge tuning.
 
 ## License

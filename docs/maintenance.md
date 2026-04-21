@@ -37,14 +37,14 @@ age private key actually lives. If you have a pre-populated `.env`
 at the repo root (no sops), bootstrap skips decryption and the flag
 is still required but unused.
 
-`bootstrap.sh` is idempotent — re-running it reseeds the OpenClaw
+`bootstrap.sh` is idempotent - re-running it reseeds the OpenClaw
 config and re-sed-substitutes `${SLACK_KNOWLEDGE_CHANNEL_ID}`. It
 does not touch Neon or Moss.
 
 **Restart semantics.** Session state lives in-process, not in Redis
 (the admin surface is a single systemd unit with no external
 session store by design). A `systemctl restart mossaic-admin`
-therefore drops every in-flight Slack thread — users mid-turn get
+therefore drops every in-flight Slack thread - users mid-turn get
 no reply and have to re-ask. The per-user rate-limiter counter
 resets on restart for the same reason. Prefer redeploying during
 quiet hours and post a heads-up in the knowledge channel if you're
@@ -62,7 +62,7 @@ Slack socket-mode connection established
 ```
 
 "embedded acpx runtime backend ready" means the concierge's in-process
-agent executor passed its readiness probe — this is the line that
+agent executor passed its readiness probe - this is the line that
 tells you the agent is actually ready to accept sessions, not just
 that the process started.
 
@@ -84,7 +84,7 @@ On first boot OpenClaw warns:
 Ensure authentication is configured before exposing to public networks.
 ```
 
-Slack does not need this — Socket Mode is outbound-only. The LAN bind
+Slack does not need this - Socket Mode is outbound-only. The LAN bind
 only matters if something else (argus TUI, another host service, a
 laptop on a VPN) calls ACP on 18789. Three ways to resolve, from most
 to least hardening:
@@ -104,12 +104,12 @@ to least hardening:
    Warning goes away; port 18789 is only reachable from the droplet
    itself.
 
-2. **Tailnet** — OpenClaw has first-class `"bind": "tailnet"`
+2. **Tailnet** - OpenClaw has first-class `"bind": "tailnet"`
    support. Installs Tailscale on the droplet, binds to the Tailnet
    IPv4, and you reach ACP over the private mesh. No public exposure,
    identity per device.
 
-3. **Keep LAN + firewall** — cheapest, least safe. Lock 18789 at the
+3. **Keep LAN + firewall** - cheapest, least safe. Lock 18789 at the
    DigitalOcean cloud firewall (or `ufw`) to a single source IP/VPC.
    OpenClaw will still log the warning on every boot.
 
@@ -125,7 +125,7 @@ Rotation steps:
 - Rotate sops/age keys themselves: update `.sops.yaml`, re-encrypt,
   argus will pick up the new public key on next provision.
 
-Never `sudo cat /opt/openclaw/repo/.env` into a chat — `journalctl`
+Never `sudo cat /opt/openclaw/repo/.env` into a chat - `journalctl`
 redacts known env vars in service logs, but `cat` does not.
 
 ## Concurrency & throughput
@@ -139,7 +139,7 @@ for a small team (≤20 active employees); bump them for larger rollouts.
 | `agents.defaults.maxConcurrent`          | `4`     | Max concierge LLM turns running at once. Extras queue (fast, no error).      | Raise to 8–12 on a larger droplet; watch CPU + LLM $$. |
 | `acp.runtime.ttlMinutes`                 | `5`     | Idle runtime TTL before the embedded executor is reaped.                     | Raise if long "think" turns get cut short.             |
 | `rate-limiter.maxRequestsPerMinute`      | `30`    | Per-sender request ceiling. Above this, user sees a cooldown reply.          | Lower for public-ish channels; raise for power users.  |
-| `session.dmScope`                        | `per-channel-peer` | One session per (channel, user). Alice and Bob get independent contexts.     | Don't change — shared sessions leak context.           |
+| `session.dmScope`                        | `per-channel-peer` | One session per (channel, user). Alice and Bob get independent contexts.     | Don't change - shared sessions leak context.           |
 
 ### How parallel Slack traffic actually flows
 
@@ -168,8 +168,8 @@ Config lives under `plugins.entries.moss-knowledge.config` in
 | `searchMode`          | `default`      | `default` blends keyword + semantic; `keyword` or `semantic` force one. |
 | `scoreThreshold`      | `0.3`          | Minimum similarity score. Lower → more recall, more noise.          |
 | `adaptiveThreshold`   | `true`         | Loosen the threshold automatically when top results are weak.       |
-| `alwaysRetrieve`      | `false`        | If true, every turn retrieves — even chit-chat. Expensive.          |
-| `autoIndex`           | `false`        | Auto-index new files on disk. Off for admin — indexing is explicit. |
+| `alwaysRetrieve`      | `false`        | If true, every turn retrieves - even chit-chat. Expensive.          |
+| `autoIndex`           | `false`        | Auto-index new files on disk. Off for admin - indexing is explicit. |
 | `autoLoadIndex`       | `true`         | Warm the index on boot so the first query isn't cold.               |
 | `chunkSize`           | `400`          | Tokens per chunk. Larger → more context per hit, fewer hits.        |
 | `chunkOverlap`        | `0.1`          | 10% overlap between adjacent chunks; helps sentence-boundary hits.  |
@@ -201,14 +201,14 @@ The `opik-openclaw` plugin is currently disabled
 }
 ```
 
-Opik traces every LLM call, tool call, and retrieval — useful for
+Opik traces every LLM call, tool call, and retrieval - useful for
 debugging concierge behavior and keeping costs honest. Without it,
 your only window into tool invocations is the journal.
 
 ## Neon (admin DB)
 
 The `neon-sql` extension connects via `DATABASE_URL` in `.env`. There
-is no migration system checked in — schema is seeded once via
+is no migration system checked in - schema is seeded once via
 `scripts/seed-neon.sh` and evolved ad-hoc through the concierge's
 `neon_sql` tool. Before any schema change of consequence:
 
@@ -217,7 +217,7 @@ is no migration system checked in — schema is seeded once via
 pg_dump "$DATABASE_URL" > /opt/openclaw/data/backups/neon-$(date +%F).sql
 ```
 
-Neon also snapshots automatically — recovery via the Neon console is
+Neon also snapshots automatically - recovery via the Neon console is
 the faster path for accidental data loss.
 
 ## Troubleshooting checklist

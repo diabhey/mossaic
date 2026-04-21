@@ -3,7 +3,7 @@
 Step-by-step to get the Mossaic admin surface talking to your Slack
 workspace over Socket Mode. Total time: about five minutes.
 
-You will end the walkthrough with three new env values — drop them
+You will end the walkthrough with three new env values - drop them
 into the repo-root `.env` (picked up by `bootstrap.sh` and sops) or
 `admin/.env` if you're running OpenClaw directly for local dev:
 
@@ -36,7 +36,7 @@ The manifest pre-configures:
 - Interactivity enabled (for future slash-command or button use)
 
 If you ever need to change any of this, edit the manifest YAML in the
-app's **App Manifest** settings page — Slack applies the diff live.
+app's **App Manifest** settings page - Slack applies the diff live.
 
 ## 2. Install the app to your workspace
 
@@ -68,7 +68,7 @@ Mossaic's admin gateway only answers in channels listed in
 list is keyed off `${SLACK_KNOWLEDGE_CHANNEL_ID}`, which means *one*
 channel until you add more.
 
-1. In Slack, create (or pick) a channel — we suggest `#knowledge-mgmt`.
+1. In Slack, create (or pick) a channel - we suggest `#knowledge-mgmt`.
 2. Invite the bot: type `/invite @Mossaic` in the channel.
 3. Click the channel name at the top → **About** → scroll to the bottom.
    The channel ID is under "Channel ID" and looks like `C0123456789`.
@@ -109,7 +109,7 @@ Slack socket-mode connection established
 ```
 
 If you see all three lines, the admin surface is live. Post a message
-in `#knowledge-mgmt` that mentions the bot (e.g. `@Mossaic status`) —
+in `#knowledge-mgmt` that mentions the bot (e.g. `@Mossaic status`) -
 Claude will call `moss_status` and reply in thread.
 
 ## 6. Sanity check the tool surface
@@ -131,13 +131,13 @@ The full list of allowed tools lives in `admin/openclaw.config.json`
 
 ## Swapping the concierge LLM
 
-The concierge agent is an LLM tool-use loop — the Moss tools, the
+The concierge agent is an LLM tool-use loop - the Moss tools, the
 Slack wiring, and the `moss-knowledge` extension are identical no
 matter which provider you point it at. You swap providers by editing
 **one** env var: `ADMIN_LLM_MODEL` in `.env`.
 
 ```bash
-# Default — OpenAI
+# Default - OpenAI
 ADMIN_LLM_MODEL=openai/gpt-4o-mini
 OPENAI_API_KEY=sk-...
 
@@ -159,7 +159,7 @@ OLLAMA_BASE_URL=http://host.docker.internal:11434
 ```
 
 The config line in `admin/openclaw.config.json` is
-`model: { primary: "${ADMIN_LLM_MODEL}" }` — no other admin file
+`model: { primary: "${ADMIN_LLM_MODEL}" }` - no other admin file
 mentions a specific provider. Restart the gateway
 (`sudo systemctl restart mossaic-admin` on the droplet, or re-run
 `openclaw` if you're iterating locally) to pick up the change.
@@ -184,7 +184,7 @@ Two things to keep in mind when choosing:
 
 **`missing_scope` error on boot.** You probably removed a scope from
 the manifest before creating the app. Re-paste the manifest at the
-app's **App Manifest** page — Slack will prompt for reinstall to apply
+app's **App Manifest** page - Slack will prompt for reinstall to apply
 new scopes.
 
 **Bot doesn't respond in the channel.** Check that the channel ID is
@@ -192,7 +192,7 @@ correct (right-click the channel → **Copy link**; the ID is the last
 segment). Check that the bot was actually invited (`/invite @Mossaic`).
 
 **`not_authed` on Socket Mode.** The app-level token
-(`SLACK_APP_TOKEN`) needs the `connections:write` scope — a common
+(`SLACK_APP_TOKEN`) needs the `connections:write` scope - a common
 miss. Regenerate the token with the right scope in **Basic
 Information**.
 
@@ -200,6 +200,6 @@ Information**.
 default (`maxRequestsPerMinute: 30`). Bump it in
 `openclaw.config.json` if your workspace is busy.
 
-**I want the bot to also answer DMs.** It already does — the
+**I want the bot to also answer DMs.** It already does - the
 manifest includes `message.im` and the config's `dmPolicy: "open"`
 allows it. Send it a direct message and it will reply.

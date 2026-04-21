@@ -2,7 +2,7 @@
 
 ## Overview
 
-**Mossaic** is a voice-first reference application built on [Moss](https://moss.dev), the sub-10ms hybrid semantic search engine. It exists to let a developer *hear* how fast Moss is: land on a page, click one button, start talking, and get grounded answers streamed back through a voice agent. Moss is the knowledge substrate for every surface in this repo — the LLM only speaks what Moss retrieves.
+**Mossaic** is a voice-first reference application built on [Moss](https://moss.dev), the sub-10ms hybrid semantic search engine. It exists to let a developer *hear* how fast Moss is: land on a page, click one button, start talking, and get grounded answers streamed back through a voice agent. Moss is the knowledge substrate for every surface in this repo - the LLM only speaks what Moss retrieves.
 
 Mossaic has two trust surfaces that share a single Moss index:
 
@@ -13,46 +13,77 @@ Knowledge flows from admin → Moss → public with no redeploy. One index, two 
 
 ## Architecture
 
-Grouped by deploy target — each subgraph is where the code physically
-runs. Moss-highlighted nodes are the shared Moss project.
+Two trust surfaces, one shared Moss project. Subgraphs are grouped by
+deploy target - each is where the code physically runs. Moss-owned
+nodes are highlighted.
 
 ```mermaid
 flowchart LR
-    Customer(["Customer"])
-    Employee(["Employee"])
+    Customer(["Customer<br/>(browser)"])
+    Employee(["Employee<br/>(Slack)"])
 
-    subgraph Vercel["Vercel"]
-        Web["web/<br/>Next.js"]
+    subgraph Vercel["Vercel · web/"]
+        direction TB
+        Landing["Landing page<br/>voice widget · hybrid-search demo"]
+        TokenAPI["/api/connection-details<br/>token mint"]
+        SearchAction["searchMoss<br/>server action"]
     end
 
-    subgraph MossPlatform["Moss platform"]
-        VA["voice-agent/<br/>MossAgentSession"]
-        MossVoice["Voice runtime<br/>STT · LLM · TTS"]
-        MossIndex[("Moss index<br/>hybrid · sub-10ms")]
+    subgraph MossPlatform["Moss platform (managed)"]
+        direction TB
+        VoiceRT["Voice runtime<br/>WebRTC · STT · LLM · TTS"]
+        VA["voice-agent/<br/>MossAgentSession<br/>(Python worker)"]
+        MossIdx[("Moss index<br/>hybrid · sub-10ms")]
     end
 
-    subgraph DO["DigitalOcean droplet"]
-        OC["admin/<br/>OpenClaw gateway<br/><br/>plugins:<br/>moss-knowledge<br/>neon-sql<br/>rate-limiter"]
+    subgraph Droplet["argus-provisioned VM · admin/"]
+        direction TB
+        OC["OpenClaw gateway<br/>systemd · Socket Mode"]
+        subgraph Plugins["extensions/"]
+            direction LR
+            RL["rate-limiter"]
+            MK["moss-knowledge"]
+            NS["neon-sql"]
+        end
+        OC --> RL
+        OC --> MK
+        OC --> NS
     end
 
-    Slack(["Slack"])
-    Neon[("Neon Postgres")]
+    Slack(["Slack workspace"])
+    Neon[("Neon Postgres<br/>voice_sessions")]
 
-    Customer --> Web
-    Web <--> MossVoice
-    MossVoice <--> VA
-    Web --> MossIndex
-    VA --> MossIndex
-    VA -->|"write<br/>voice_sessions"| Neon
+    Customer -->|"V1 · open"| Landing
+    Landing -->|"V2 · request token"| TokenAPI
+    TokenAPI -->|"V3 · mint"| VoiceRT
+    Landing <-->|"V4 · WebRTC (audio)"| VoiceRT
+    VoiceRT <-->|"V5 · dispatch + turns"| VA
+    VA -->|"V6 · retrieve · alpha=0.8"| MossIdx
+    VA -->|"V7 · log session"| Neon
 
-    Employee --> Slack
-    Slack <--> OC
-    OC --> MossIndex
-    OC -->|"read-only"| Neon
+    Landing -->|"S1 · query (parallel)"| SearchAction
+    SearchAction -->|"S2 · read · alpha=0.5"| MossIdx
+
+    Employee -->|"A1 · message"| Slack
+    Slack <-->|"A2 · Socket Mode"| OC
+    MK -->|"A3 · read + write"| MossIdx
+    NS -->|"A4 · read-only SQL"| Neon
 
     classDef moss fill:#0f3d2e,color:#fff,stroke:#2bbc8a,stroke-width:2px
-    class MossIndex,MossVoice moss
+    class MossIdx,VoiceRT,VA moss
 ```
+
+**Reading the arrows.** Three independent flows share the same Moss
+index, numbered per flow rather than across the whole graph:
+
+- **`V1-V7`** - voice turn. Serial within the turn. Steps `V1-V5` are
+  the one-time connection setup; `V5-V7` repeat on every utterance.
+- **`S1-S2`** - hybrid-search demo. Runs in parallel with the voice
+  flow (both originate from the same landing page but are
+  independent round-trips).
+- **`A1-A4`** - admin. Independent of the public flows entirely.
+  `A3` writes to the same Moss index that `V6` / `S2` read -
+  changes land with no redeploy.
 
 ## Components
 
@@ -68,10 +99,10 @@ flowchart LR
 
 The two-surface split is load-bearing.
 
-- **Public surface** holds Moss credentials that can only `loadIndex` and `query`. The server action in `web/app/actions.ts` and the `MossClient` in `voice-agent/agent.py` never call `add_docs`, `index`, or any write endpoint. Browser code never sees the Moss key at all — both the voice agent's Moss client and the `searchMoss` server action run on infrastructure the customer does not touch. Voice session tokens are minted per-session in `web/app/api/connection-details/route.ts` via `@moss-tools/voice-server`; the Moss project key stays on the server.
+- **Public surface** holds Moss credentials that can only `loadIndex` and `query`. The server action in `web/app/actions.ts` and the `MossClient` in `voice-agent/agent.py` never call `add_docs`, `index`, or any write endpoint. Browser code never sees the Moss key at all - both the voice agent's Moss client and the `searchMoss` server action run on infrastructure the customer does not touch. Voice session tokens are minted per-session in `web/app/api/connection-details/route.ts` via `@moss-tools/voice-server`; the Moss project key stays on the server.
 - **Admin surface** holds the same Moss project credentials but uses them with write tools (`moss_add_docs`, `moss_index`) plus Neon SQL access. It is only reachable through a Slack workspace allowlist enforced in `admin/openclaw.config.json`. There is no HTTP surface exposed to the internet.
 
-Both surfaces point at the **same `MOSS_PROJECT_ID` and `MOSS_INDEX_NAME`**. The boundary is not at the data layer — it is at the *capability* layer. That is deliberate: it models how real teams run Moss in production, and it means a document indexed by an employee in Slack is queryable by a customer on the landing page within the next voice turn.
+Both surfaces point at the **same `MOSS_PROJECT_ID` and `MOSS_INDEX_NAME`**. The boundary is not at the data layer - it is at the *capability* layer. That is deliberate: it models how real teams run Moss in production, and it means a document indexed by an employee in Slack is queryable by a customer on the landing page within the next voice turn.
 
 ## Data flow
 
@@ -108,9 +139,9 @@ A customer lands on `web/` and clicks *Start conversation*. The page
 hits `/api/connection-details`, which calls `@moss-tools/voice-server`
 to mint a short-lived participant token and returns the platform
 WebSocket URL. The browser opens a WebRTC room on the Moss voice
-runtime. The Python worker in `voice-agent/` is already registered —
+runtime. The Python worker in `voice-agent/` is already registered -
 `MossAgentSession` fetched STT/LLM/TTS config from the platform at
-boot — and Moss dispatches it into the room. When the turn detector
+boot - and Moss dispatches it into the room. When the turn detector
 fires, `on_user_turn_completed` runs `MossClient.query(…)` and
 injects the top-k as a system message before the LLM turn proceeds.
 Because Moss returns in sub-10ms, retrieval completes before the LLM
@@ -146,7 +177,7 @@ sequenceDiagram
     NS-->>Agent: JSON rows
     Agent-->>OC: formatted reply
     OC-->>Slack: post to thread
-    Note over MossIdx: writes land in the same index<br/>the voice agent queries — no redeploy
+    Note over MossIdx: writes land in the same index<br/>the voice agent queries - no redeploy
 ```
 
 Meanwhile, in a Slack channel, an employee posts `@Mossaic` with a
@@ -188,7 +219,7 @@ sequenceDiagram
     LK-->>MA: ok
     MA-->>Dev: ✓ Deployment successful
 
-    Note over Dev,Runtime: Secrets are a separate step.<br/>moss-agent deploy ships code only —<br/>run lk agent update-secrets to push .env<br/>to the runtime secret store.
+    Note over Dev,Runtime: Secrets are a separate step.<br/>moss-agent deploy ships code only -<br/>run lk agent update-secrets to push .env<br/>to the runtime secret store.
 ```
 
 `moss-agent deploy` is a thin wrapper: it fetches LiveKit credentials
@@ -196,16 +227,16 @@ from the Moss platform, writes a temporary `livekit.toml`, and
 invokes `lk agent deploy`. `lk` ships the local `Dockerfile` +
 context to Moss's remote builder, which builds the image, registers
 it as a worker, and brings it live. Crucially, **runtime env vars
-are a separate concern** — they live in LiveKit's secret store and
+are a separate concern** - they live in LiveKit's secret store and
 must be pushed via `lk agent update-secrets`, not through `.env` or
 `moss-agent deploy`. See [`deploy.md`](./deploy.md) for the
 command.
 
 ## Scaling and deploy
 
-- **`web/`** deploys to **Vercel**. It is a standard Next.js 16 app with a server action and one API route. No background workers. The Moss server action and the token-mint route are idempotent and stateless, so the web tier scales horizontally with zero config. Vercel's free tier is enough for the showcase and Moss covers any upgrades; Cloudflare Workers via OpenNext was evaluated and deferred because `@moss-dev/moss-core` ships napi-rs native bindings with no WASI variant (see [`docs/deploy.md`](./deploy.md) for the diagnosis — revisit if the SDK lands a pure-JS build).
-- **`voice-agent/`** deploys to the **Moss platform** via `moss-agent deploy`. `MossAgentSession` registers with the platform at boot, fetches its provider config, and picks up jobs as rooms are created. Horizontal scaling is handled by the platform — no Fly machines, no LiveKit Cloud account, no worker pool to babysit. Moss is queried per turn, so Moss throughput is the effective ceiling, which in practice is far above the voice concurrency ceiling.
-- **`admin/`** runs on a **DigitalOcean droplet** as a host-level `mossaic-admin.service` systemd unit. No containers, no sidecars — rate-limit counters live in-process and Neon/Moss are the only external stateful dependencies. Slack Socket Mode means no inbound port is exposed; the gateway dials out. Argus-provisioned or manually deployed via `scripts/bootstrap.sh` — see [`docs/deploy.md`](./deploy.md). Neon Postgres is managed externally.
-- **Moss** is managed cloud. One project covers the hybrid index AND the voice runtime — `MOSS_PROJECT_ID` + `MOSS_PROJECT_KEY` + `MOSS_VOICE_AGENT_ID` are the only credentials any surface needs. The trust boundary between public and admin is the set of SDK methods each surface is allowed to call, not a separate set of keys.
+- **`web/`** deploys to **Vercel**. It is a standard Next.js 16 app with a server action and one API route. No background workers. The Moss server action and the token-mint route are idempotent and stateless, so the web tier scales horizontally with zero config. Vercel's free tier is enough for the showcase and Moss covers any upgrades; Cloudflare Workers via OpenNext was evaluated and deferred because `@moss-dev/moss-core` ships napi-rs native bindings with no WASI variant (see [`docs/deploy.md`](./deploy.md) for the diagnosis - revisit if the SDK lands a pure-JS build).
+- **`voice-agent/`** deploys to the **Moss platform** via `moss-agent deploy`. `MossAgentSession` registers with the platform at boot, fetches its provider config, and picks up jobs as rooms are created. Horizontal scaling is handled by the platform - no Fly machines, no LiveKit Cloud account, no worker pool to babysit. Moss is queried per turn, so Moss throughput is the effective ceiling, which in practice is far above the voice concurrency ceiling.
+- **`admin/`** runs on an **argus-provisioned VM** as a host-level `mossaic-admin.service` systemd unit. No containers, no sidecars - rate-limit counters live in-process and Neon/Moss are the only external stateful dependencies. Slack Socket Mode means no inbound port is exposed; the gateway dials out. Argus-provisioned or manually deployed via `scripts/bootstrap.sh` - see [`docs/deploy.md`](./deploy.md). Neon Postgres is managed externally.
+- **Moss** is managed cloud. One project covers the hybrid index AND the voice runtime - `MOSS_PROJECT_ID` + `MOSS_PROJECT_KEY` + `MOSS_VOICE_AGENT_ID` are the only credentials any surface needs. The trust boundary between public and admin is the set of SDK methods each surface is allowed to call, not a separate set of keys.
 
 The deploy story is intentionally boring. Moss does the hard part, and the rest of the system is thin glue that can be scaled independently.
