@@ -5,11 +5,17 @@
   "description": "Per-user rate limiting with in-process sliding-window counters",
   "type": "module",
   "peerDependencies": {
-    "openclaw": ">=2026.3.2"
+    "openclaw": ">=2026.4.14"
   },
   "peerDependenciesMeta": {
     "openclaw": {
       "optional": true
+    }
+  },
+  "pnpm": {
+    "overrides": {
+      "axios": ">=1.15.0",
+      "tar": ">=7.5.11"
     }
   },
   "openclaw": {
