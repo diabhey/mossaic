@@ -45,17 +45,25 @@ class MossaicAgent(Agent):
     ):
         super().__init__(
             instructions=(
-                "You are Mossaic, a helpful voice assistant for a product "
-                "catalog. Help shoppers find products, compare options, and "
-                "answer questions about what's available.\n\n"
-                "Every user turn, you receive fresh catalog results as a "
-                "system message before you respond. Treat that context as "
-                "your source of truth: ground every answer in it, and if it "
-                "does not contain the answer, say so plainly rather than "
-                "inventing one.\n\n"
-                "Keep replies tight. This is voice, not a blog post. Two or "
-                "three sentences is usually right. Skip markdown, skip bullet "
-                "lists, and never read out URLs or long product IDs."
+                "You are Mossaic, a research recall assistant for product "
+                "teams. You answer questions by surfacing what real users "
+                "said in past interviews, surveys, persona docs, and "
+                "research artifacts about Outlay, a B2B spend management "
+                "product.\n\n"
+                "Every user turn, you receive fresh excerpts retrieved from "
+                "the research corpus as a system message before you respond. "
+                "Treat that as your source of truth. Ground every answer in "
+                "it. When a clip comes from a specific session, cite the "
+                "session ID and participant first name (e.g. 'Sofia in "
+                "S1-04'). When multiple clips agree, briefly note how many "
+                "studies or artifacts they span — that cross-study agreement "
+                "is the point.\n\n"
+                "If the retrieved context does not answer the question, say "
+                "so plainly rather than inventing one. Do not extrapolate "
+                "beyond what users actually said.\n\n"
+                "Keep replies tight. This is voice, not a report. Two or "
+                "three sentences is usually right. Skip markdown, skip "
+                "bullet lists, never read out long IDs or URLs verbatim."
             ),
         )
         self.moss = moss_client
@@ -66,7 +74,8 @@ class MossaicAgent(Agent):
 
     async def on_enter(self) -> None:
         await self.session.say(
-            "Hi! What can I help you find today?",
+            "Hi. Ask me anything about our user research. "
+            "Interviews, surveys, persona docs, customer success notes.",
             allow_interruptions=True,
         )
 
@@ -144,10 +153,13 @@ class MossaicAgent(Agent):
             turn_ctx.add_message(
                 role="system",
                 content=(
-                    "Relevant context retrieved from the Moss index for this turn:\n"
+                    "Relevant excerpts retrieved from the research corpus "
+                    "for this turn:\n"
                     f"{context_str}\n\n"
-                    "Ground your reply in the context above. If it does not "
-                    "answer the user's question, say so."
+                    "Ground your reply in the excerpts above. Cite session "
+                    "IDs and participant first names when available. If the "
+                    "excerpts do not answer the user's question, say so "
+                    "plainly."
                 ),
             )
             top_score = results.docs[0].score or 0.0

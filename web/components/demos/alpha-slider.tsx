@@ -69,7 +69,7 @@ export function AlphaSlider() {
           type="text"
           value={query}
           onChange={handleQueryChange}
-          placeholder="Ask anything — e.g. 'how does hybrid retrieval work?'"
+          placeholder="Ask the research — e.g. 'did users complain about scanning receipts?'"
           className="flex-1 rounded-lg border border-neutral-800 bg-neutral-950 px-4 py-2.5 text-white placeholder-neutral-600 outline-none transition-colors focus:border-fuchsia-500/70 focus:ring-2 focus:ring-fuchsia-500/20"
         />
         <button

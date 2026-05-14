@@ -1,0 +1,14 @@
+{
+  "name": "@mossaic/corpus",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "node generate.mjs",
+    "ingest": "node ingest.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.32.1",
+    "@moss-dev/moss": "^1.0.0"
+  }
+}
