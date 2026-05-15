@@ -6,7 +6,8 @@
   "type": "module",
   "dependencies": {
     "@moss-dev/moss": "^1.0.0",
-    "@sinclair/typebox": "0.34.48"
+    "@sinclair/typebox": "0.34.48",
+    "officeparser": "^7.0.2"
   },
   "devDependencies": {
     "@types/node": "^22.18.3",

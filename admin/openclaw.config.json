@@ -53,6 +53,9 @@
           "allow": [
             "moss_query",
             "moss_index",
+            "moss_index_structured",
+            "moss_index_docs",
+            "read_document",
             "moss_status",
             "moss_get_docs",
             "moss_get_index",
