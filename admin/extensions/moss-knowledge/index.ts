@@ -1062,40 +1062,53 @@ const mossKnowledgePlugin = {
     }
 
     // ========================================================================
-    // TEMP DIAGNOSTIC: log the message context the LLM sees right before
-    // generation. Goal is to confirm whether OpenClaw's Slack adapter passes
-    // file attachment metadata (files[] with url_private_download) to the
-    // model or replaces it with placeholders. Remove this hook once the
-    // [SLACK_FILE_URL] placeholder mystery is resolved.
+    // Slack file URL extraction.
+    //
+    // OpenClaw's Slack channel adapter renders file attachments in the LLM
+    // prompt as a literal placeholder like "[Slack file: file]" while the
+    // real url_private / url_private_download lives in the structured event
+    // metadata the LLM never sees. The LLM then hallucinates placeholder
+    // strings like "[SLACK_FILE_URL]" when asked to call file-reading tools.
+    //
+    // This hook walks the event tree, extracts any Slack file URLs, and
+    // prepends them as visible prompt context. The LLM can then pass the
+    // real URL to read_pdf / read_document.
     // ========================================================================
     api.on("before_prompt_build", async (event) => {
       try {
-        const dump = JSON.stringify(
-          event,
-          (_key, val) => {
-            if (typeof val === "string" && val.length > 2000) {
-              return val.slice(0, 2000) + `...[truncated ${val.length - 2000} chars]`;
-            }
-            return val;
-          },
-        );
-        const truncated = dump.length > 8000 ? dump.slice(0, 8000) + "...[event truncated]" : dump;
-        api.logger.info(`[DIAG:prompt-build] event=${truncated}`);
+        const fileRefs = findSlackFileRefs(event);
 
-        if (dump.includes("SLACK_FILE_URL")) {
-          api.logger.warn(`[DIAG:prompt-build] LITERAL "SLACK_FILE_URL" placeholder found in event`);
+        // Diagnostic logging (kept while we stabilize this flow)
+        if (fileRefs.length > 0) {
+          api.logger.info(
+            `[slack-files] found ${fileRefs.length} file attachment(s) in event: ${JSON.stringify(fileRefs.map((f) => ({ name: f.name, mimetype: f.mimetype })))}`,
+          );
         }
-        if (dump.includes("url_private")) {
-          api.logger.info(`[DIAG:prompt-build] FOUND url_private in event — real Slack file metadata is reaching the model`);
+
+        if (fileRefs.length === 0) {
+          return;
         }
-        if (dump.includes("files.slack.com")) {
-          api.logger.info(`[DIAG:prompt-build] FOUND files.slack.com URL in event`);
-        }
-        if (/"files"\s*:\s*\[/.test(dump)) {
-          api.logger.info(`[DIAG:prompt-build] FOUND "files" array in event`);
-        }
+
+        const lines = fileRefs
+          .map((f, i) => {
+            const parts = [`${i + 1}. ${f.url}`];
+            if (f.name) parts.push(`name=${f.name}`);
+            if (f.mimetype) parts.push(`mime=${f.mimetype}`);
+            return parts.join(" ");
+          })
+          .join("\n");
+
+        return {
+          prependContext:
+            `<slack-file-attachments>\n` +
+            `The current Slack message has ${fileRefs.length} file attachment(s). ` +
+            `When you call read_document or read_pdf to read these files, pass one of the URLs below as \`url\`. ` +
+            `Do NOT use the textual placeholder like "[Slack file: ...]" — that is just a rendering hint; the real URL is here:\n` +
+            `${lines}\n` +
+            `</slack-file-attachments>`,
+        };
       } catch (err) {
-        api.logger.warn(`[DIAG:prompt-build] failed to serialize event: ${String(err)}`);
+        api.logger.warn(`[slack-files] before_prompt_build failed: ${String(err)}`);
       }
     });
 
@@ -1597,6 +1610,58 @@ const OFFICEPARSER_FORMATS = new Set([
   "htm",
 ]);
 const TEXT_FORMATS = new Set(["md", "markdown", "txt", "text"]);
+
+type SlackFileRef = {
+  url: string;
+  name?: string;
+  mimetype?: string;
+};
+
+/**
+ * Walk an arbitrary object tree looking for Slack file attachments and
+ * return their effective download URLs (prefers `url_private_download`,
+ * falls back to `url_private`). Deduplicates by URL so the same file
+ * referenced in multiple places in the event only shows once.
+ *
+ * OpenClaw's Slack adapter buries the file metadata inside the event
+ * payload. We don't know the exact path (it varies by adapter version),
+ * so we just walk and pick up anything that looks like a Slack file.
+ */
+function findSlackFileRefs(root: unknown): SlackFileRef[] {
+  const seen = new Set<string>();
+  const out: SlackFileRef[] = [];
+  const stack: unknown[] = [root];
+
+  while (stack.length > 0) {
+    const node = stack.pop();
+    if (node === null || node === undefined) continue;
+    if (Array.isArray(node)) {
+      for (const child of node) stack.push(child);
+      continue;
+    }
+    if (typeof node !== "object") continue;
+
+    const obj = node as Record<string, unknown>;
+    const urlPrivateDownload = typeof obj.url_private_download === "string" ? obj.url_private_download : undefined;
+    const urlPrivate = typeof obj.url_private === "string" ? obj.url_private : undefined;
+    const url = urlPrivateDownload ?? urlPrivate;
+
+    if (url && url.includes("files.slack.com") && !seen.has(url)) {
+      seen.add(url);
+      out.push({
+        url,
+        name: typeof obj.name === "string" ? obj.name : undefined,
+        mimetype: typeof obj.mimetype === "string" ? obj.mimetype : undefined,
+      });
+    }
+
+    for (const value of Object.values(obj)) {
+      if (value && typeof value === "object") stack.push(value);
+    }
+  }
+
+  return out;
+}
 
 /**
  * Detect obvious placeholder strings the LLM might hallucinate when it
