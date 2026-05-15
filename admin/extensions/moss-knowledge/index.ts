@@ -1062,6 +1062,44 @@ const mossKnowledgePlugin = {
     }
 
     // ========================================================================
+    // TEMP DIAGNOSTIC: log the message context the LLM sees right before
+    // generation. Goal is to confirm whether OpenClaw's Slack adapter passes
+    // file attachment metadata (files[] with url_private_download) to the
+    // model or replaces it with placeholders. Remove this hook once the
+    // [SLACK_FILE_URL] placeholder mystery is resolved.
+    // ========================================================================
+    api.on("before_prompt_build", async (event) => {
+      try {
+        const dump = JSON.stringify(
+          event,
+          (_key, val) => {
+            if (typeof val === "string" && val.length > 2000) {
+              return val.slice(0, 2000) + `...[truncated ${val.length - 2000} chars]`;
+            }
+            return val;
+          },
+        );
+        const truncated = dump.length > 8000 ? dump.slice(0, 8000) + "...[event truncated]" : dump;
+        api.logger.info(`[DIAG:prompt-build] event=${truncated}`);
+
+        if (dump.includes("SLACK_FILE_URL")) {
+          api.logger.warn(`[DIAG:prompt-build] LITERAL "SLACK_FILE_URL" placeholder found in event`);
+        }
+        if (dump.includes("url_private")) {
+          api.logger.info(`[DIAG:prompt-build] FOUND url_private in event — real Slack file metadata is reaching the model`);
+        }
+        if (dump.includes("files.slack.com")) {
+          api.logger.info(`[DIAG:prompt-build] FOUND files.slack.com URL in event`);
+        }
+        if (/"files"\s*:\s*\[/.test(dump)) {
+          api.logger.info(`[DIAG:prompt-build] FOUND "files" array in event`);
+        }
+      } catch (err) {
+        api.logger.warn(`[DIAG:prompt-build] failed to serialize event: ${String(err)}`);
+      }
+    });
+
+    // ========================================================================
     // CLI Commands
     // ========================================================================
 
