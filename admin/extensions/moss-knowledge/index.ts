@@ -1078,16 +1078,22 @@ const mossKnowledgePlugin = {
       try {
         const fileRefs = findSlackFileRefs(event);
 
-        // Diagnostic logging (kept while we stabilize this flow)
-        if (fileRefs.length > 0) {
-          api.logger.info(
-            `[slack-files] found ${fileRefs.length} file attachment(s) in event: ${JSON.stringify(fileRefs.map((f) => ({ name: f.name, mimetype: f.mimetype })))}`,
-          );
-        }
+        // Always log the count so we can tell silent-zero from real-zero.
+        api.logger.info(`[slack-files] walked event; found ${fileRefs.length} Slack file URL(s)`);
 
         if (fileRefs.length === 0) {
+          // Dump file-like objects (anything with name+mimetype) so we can
+          // see how OpenClaw represents the attachment when no URL surfaces.
+          const fileLikes = findFileLikeRefs(event).slice(0, 3);
+          if (fileLikes.length > 0) {
+            api.logger.info(`[slack-files] file-like objects (no URL field): ${JSON.stringify(fileLikes)}`);
+          }
           return;
         }
+
+        api.logger.info(
+          `[slack-files] file refs: ${JSON.stringify(fileRefs.map((f) => ({ name: f.name, mimetype: f.mimetype })))}`,
+        );
 
         const lines = fileRefs
           .map((f, i) => {
@@ -1627,6 +1633,8 @@ type SlackFileRef = {
  * payload. We don't know the exact path (it varies by adapter version),
  * so we just walk and pick up anything that looks like a Slack file.
  */
+const SLACK_FILE_URL_RE = /https:\/\/files\.slack\.com\/files-pri\/[^\s"'<>)\]]+/g;
+
 function findSlackFileRefs(root: unknown): SlackFileRef[] {
   const seen = new Set<string>();
   const out: SlackFileRef[] = [];
@@ -1635,6 +1643,22 @@ function findSlackFileRefs(root: unknown): SlackFileRef[] {
   while (stack.length > 0) {
     const node = stack.pop();
     if (node === null || node === undefined) continue;
+
+    // Scan string content for Slack file URLs (catches URLs embedded inside
+    // rendered prompt text, JSON-stringified metadata blocks, etc.)
+    if (typeof node === "string") {
+      const matches = node.match(SLACK_FILE_URL_RE);
+      if (matches) {
+        for (const url of matches) {
+          if (!seen.has(url)) {
+            seen.add(url);
+            out.push({ url });
+          }
+        }
+      }
+      continue;
+    }
+
     if (Array.isArray(node)) {
       for (const child of node) stack.push(child);
       continue;
@@ -1644,22 +1668,56 @@ function findSlackFileRefs(root: unknown): SlackFileRef[] {
     const obj = node as Record<string, unknown>;
     const urlPrivateDownload = typeof obj.url_private_download === "string" ? obj.url_private_download : undefined;
     const urlPrivate = typeof obj.url_private === "string" ? obj.url_private : undefined;
-    const url = urlPrivateDownload ?? urlPrivate;
+    const structuredUrl = urlPrivateDownload ?? urlPrivate;
 
-    if (url && url.includes("files.slack.com") && !seen.has(url)) {
-      seen.add(url);
+    if (structuredUrl && structuredUrl.includes("files.slack.com") && !seen.has(structuredUrl)) {
+      seen.add(structuredUrl);
       out.push({
-        url,
+        url: structuredUrl,
         name: typeof obj.name === "string" ? obj.name : undefined,
         mimetype: typeof obj.mimetype === "string" ? obj.mimetype : undefined,
       });
     }
 
     for (const value of Object.values(obj)) {
-      if (value && typeof value === "object") stack.push(value);
+      if (value !== null && (typeof value === "object" || typeof value === "string")) {
+        stack.push(value);
+      }
     }
   }
 
+  return out;
+}
+
+/**
+ * Find objects that look like file metadata (have `name` plus either
+ * `mimetype` or `filetype`) so we can see how OpenClaw's adapter
+ * represents an attachment when no Slack URL surfaces.
+ */
+function findFileLikeRefs(root: unknown): Record<string, unknown>[] {
+  const out: Record<string, unknown>[] = [];
+  const stack: unknown[] = [root];
+  while (stack.length > 0 && out.length < 5) {
+    const node = stack.pop();
+    if (node === null || node === undefined) continue;
+    if (Array.isArray(node)) {
+      for (const c of node) stack.push(c);
+      continue;
+    }
+    if (typeof node !== "object") continue;
+    const obj = node as Record<string, unknown>;
+    if (typeof obj.name === "string" && (typeof obj.mimetype === "string" || typeof obj.filetype === "string")) {
+      // Trim to a small set of keys to keep logs readable
+      const trimmed: Record<string, unknown> = {};
+      for (const k of ["id", "name", "mimetype", "filetype", "title", "permalink", "url_private", "url_private_download"]) {
+        if (k in obj) trimmed[k] = obj[k];
+      }
+      out.push(trimmed);
+    }
+    for (const v of Object.values(obj)) {
+      if (v && typeof v === "object") stack.push(v);
+    }
+  }
   return out;
 }
 
