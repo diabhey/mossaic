@@ -676,10 +676,10 @@ const mossKnowledgePlugin = {
         name: "read_document",
         label: "Read Document",
         description:
-          "Read text content from a document (PDF, DOCX, PPTX, XLSX, ODT, ODP, ODS, RTF, CSV, HTML, MD, TXT, JSON). Auto-detects format from extension or contentType override. For JSON arrays matching {id, text, metadata}[], returns a `docs` array ready for moss_index_docs (skipping classification). For all other formats, returns plain text suitable for moss_index_structured. Legacy .doc (OLE2) is not supported; tell the user to save as .docx.",
+          "Read text content from a document (PDF, DOCX, PPTX, XLSX, ODT, ODP, ODS, RTF, CSV, HTML, MD, TXT, JSON). Auto-detects format from extension or contentType override. For JSON arrays matching {id, text, metadata}[], returns a `docs` array ready for moss_index_docs (skipping classification). For all other formats, returns plain text suitable for moss_index_structured. Legacy .doc (OLE2) is not supported; tell the user to save as .docx. When the file came from a Slack message, the real URL is the file attachment's `url_private_download` (or `url_private`) — do NOT pass placeholders like `[SLACK_FILE_URL]` or `<file.url_private_download>`. Slack URLs are auto-authenticated with SLACK_BOT_TOKEN.",
         parameters: Type.Object({
           path: Type.Optional(Type.String({ description: "Absolute filesystem path to the document" })),
-          url: Type.Optional(Type.String({ description: "HTTP(S) URL to fetch the document from" })),
+          url: Type.Optional(Type.String({ description: "HTTP(S) URL to fetch the document from. For Slack file attachments this is `url_private_download` (or `url_private`). Do not pass placeholders." })),
           content: Type.Optional(Type.String({ description: "Raw content string (when already extracted upstream)" })),
           contentType: Type.Optional(Type.String({ description: "Override format detection: 'pdf','docx','pptx','xlsx','odt','rtf','csv','html','md','txt','json'" })),
         }),
@@ -1560,6 +1560,21 @@ const OFFICEPARSER_FORMATS = new Set([
 ]);
 const TEXT_FORMATS = new Set(["md", "markdown", "txt", "text"]);
 
+/**
+ * Detect obvious placeholder strings the LLM might hallucinate when it
+ * fails to extract the real Slack file URL from the message context.
+ * Catches `[SLACK_FILE_URL]`, `<file.url_private_download>`, `${URL}`,
+ * `{FILE_URL}`, `SLACK_FILE_URL`, etc. before we try to fetch them.
+ */
+function looksLikePlaceholderUrl(url: string): boolean {
+  if (url.includes("[") || url.includes("]")) return true;
+  if (url.includes("<") || url.includes(">")) return true;
+  if (/\$\{[^}]+\}/.test(url)) return true;
+  if (/^\{[A-Z_]+\}$/.test(url.trim())) return true;
+  if (/^[A-Z][A-Z_]+$/.test(url.trim())) return true;
+  return false;
+}
+
 function inferFormatFromName(name: string): string {
   const ext = path.extname(name).toLowerCase().replace(/^\./, "");
   if (!ext) return "txt";
@@ -1576,10 +1591,27 @@ async function readFileContent(input: ReadFileInput): Promise<ReadFileResult> {
     buffer = Buffer.from(input.content, "utf-8");
     format = input.contentType ?? "txt";
   } else if (input.url) {
-    const res = await fetch(input.url);
-    if (!res.ok) throw new Error(`Fetch failed: ${res.status} ${res.statusText}`);
+    if (looksLikePlaceholderUrl(input.url)) {
+      throw new Error(
+        `read_document: \`url\` looks like a placeholder ("${input.url}"), not a real URL. ` +
+          `Extract the actual file URL from the Slack message's file attachment ` +
+          `(\`url_private_download\` or \`url_private\`) and pass that as \`url\`.`,
+      );
+    }
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(input.url);
+    } catch (err) {
+      throw new Error(`read_document: invalid URL "${input.url}": ${String(err)}`);
+    }
+    const headers: Record<string, string> = {};
+    if (parsedUrl.hostname.endsWith("slack.com") && process.env.SLACK_BOT_TOKEN) {
+      headers["Authorization"] = `Bearer ${process.env.SLACK_BOT_TOKEN}`;
+    }
+    const res = await fetch(input.url, { headers });
+    if (!res.ok) throw new Error(`Fetch failed: ${res.status} ${res.statusText} for ${input.url}`);
     buffer = Buffer.from(await res.arrayBuffer());
-    format = input.contentType ?? inferFormatFromName(new URL(input.url).pathname);
+    format = input.contentType ?? inferFormatFromName(parsedUrl.pathname);
   } else if (input.path) {
     buffer = await fs.readFile(input.path);
     format = input.contentType ?? inferFormatFromName(input.path);
