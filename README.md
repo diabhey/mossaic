@@ -216,8 +216,8 @@ router-pattern demos). Set `OUTLAY_LAYOUT=2` or `OUTLAY_LAYOUT=3`.
   trust boundaries, component map.
 - [`docs/maintenance.md`](./docs/maintenance.md) - post-deploy tuning,
   hardening (bind modes), concurrency knobs, moss-knowledge tuning.
-- [`DEMO.md`](./DEMO.md) - end-to-end demo script with sample voice
-  queries and the Slack ingest walkthrough.
+- [`docs/demo.md`](./docs/demo.md) - end-to-end demo script with
+  sample voice queries and the Slack ingest walkthrough.
 
 ## License
 
