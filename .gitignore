@@ -13,5 +13,7 @@ dist/
 *.tsbuildinfo
 .claude-logs/
 **/.claude-logs/
+.claude/
+**/.claude/
 .openclaw/
 **/.openclaw/
