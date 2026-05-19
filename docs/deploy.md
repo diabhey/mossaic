@@ -40,7 +40,11 @@ at the end of this doc covers the symptoms that hit most often.
 
 You need these before any surface deploys:
 
-- A Moss project: `MOSS_PROJECT_ID`, `MOSS_PROJECT_KEY`, `MOSS_INDEX_NAME`
+- A **Moss account**. Sign up at <https://portal.usemoss.dev> and
+  create a project. Copy the project identifier and API key from the
+  project settings page. The identifier looks like a UUID; the key
+  starts with `moss_`.
+- A Moss project: `MOSS_PROJECT_ID`, `MOSS_PROJECT_KEY`, `MOSS_INDEX_NAME`.
 - A Moss voice agent configured on the platform dashboard: `MOSS_VOICE_AGENT_ID`
 - An API key for whichever concierge LLM you pick (`ADMIN_LLM_MODEL`):
   `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_API_KEY`, `GROQ_API_KEY`,
@@ -87,7 +91,7 @@ npm install
 cp sample.env .env
 $EDITOR .env
 # MOSS_PROJECT_ID=...
-# MOSS_PROJECT_KEY=...
+# MOSS_PROJECT_KEY=moss_...
 
 # 3. Run the import. Defaults to Layout 1: a single index named
 #    "outlay-research" holding all 207 documents.
@@ -98,11 +102,35 @@ node list-indexes.mjs
 # Should print: outlay-research, status Ready, 207 documents.
 ```
 
+There is no separate "moss upload" command. The upload **is** what
+`npm run import` does: it calls the Moss JavaScript SDK
+(`@moss-dev/moss`) to `createIndex` with the first batch,
+`addDocs` (upsert) with every subsequent batch, and polls
+`getIndex` until the server-side build is `Ready`. The portal at
+<https://portal.usemoss.dev> shows the index immediately after the
+build completes.
+
+The import is **idempotent**. Re-run after editing source files
+and changed documents update by identifier, new ones are added, and
+unchanged ones are no-ops.
+
 If your Moss account is on the free tier and you already have three
 indexes in the project, the pre-flight check will block the import
 with a clear "would exceed limit of 3" message. Either delete an
 unrelated index in the Moss portal, or pass `OUTLAY_INDEX_LIMIT=N`
 for a paid tier.
+
+### Helper scripts in `corpus/`
+
+Useful one-off commands beyond the main `npm run import`:
+
+| Command | What it does |
+|---------|--------------|
+| `node list-indexes.mjs` | Lists every index in your Moss project with document counts and last-updated timestamps. |
+| `node query.mjs "<question>"` | One-off semantic search against the index without booting the voice agent. Useful for verifying retrieval quality after an import. |
+| `npm run reset` | Deletes all `outlay-*` indexes. Use before re-importing with a different model (the embedding model is fixed at index creation). |
+| `node diagnose-single-doc.mjs` | Smallest possible Moss round-trip with a single test document. Use to confirm credentials and SDK plumbing work in isolation. |
+| `node diagnose-real-doc.mjs` | Two-by-two matrix (real text vs ASCII text, full metadata vs minimal) using one real interview document, serialized so the free-tier cap does not trip. Auto-interprets the pass/fail pattern. |
 
 ### Choosing a layout
 
@@ -116,8 +144,9 @@ OUTLAY_LAYOUT=2 npm run import      # outlay-primary + outlay-synthesized
 OUTLAY_LAYOUT=3 npm run import      # outlay-voice + outlay-analysis + outlay-account
 ```
 
-See `corpus/README.md` section 7 for the document split and the
-caveat about cross-artifact queries under the multi-index layouts.
+See [`corpus/README.md` section 7](../corpus/README.md#7-what-the-import-script-does)
+for the document split and the caveat about cross-artifact queries
+under the multi-index layouts.
 
 ### Bringing your own corpus
 
