@@ -703,3 +703,39 @@ node import.mjs --name-suffix=v2
 | Eval set hero queries | 8 |
 | Eval set negative queries | 7 |
 | Documents created in Moss after import | ~207 |
+
+---
+
+## 15. Generating fresh documents for a live demo
+
+For the Slack-ingest portion of a live demo, drop a new document into
+the knowledge channel and watch the voice agent surface it on the
+next turn. The helper script `generate-demo-doc.mjs` produces sample
+artifacts in the right shape:
+
+```bash
+node generate-demo-doc.mjs --list                          # see template catalog
+node generate-demo-doc.mjs --type=interview                # default
+node generate-demo-doc.mjs --type=cs-note --format=both    # md + json
+```
+
+Five templates ship with the script, each containing one unique
+findable detail the existing 207 documents do not cover:
+
+| Template | What it adds | Question to ask the voice agent after indexing |
+|---|---|---|
+| `interview` | New interview with Yara Ramirez of Sundrop Bakery Group | "Did anyone mention the QuickBooks tax identifier being dropped on export?" |
+| `cs-note` | Customer Success watch note on Meridian Pediatrics | "Is Meridian Pediatrics at risk over patient-billing routing?" |
+| `persona` | Draft "Bootstrapped Founder Eitan" persona | "Is there a bootstrapped founder persona, and what do they need from Outlay?" |
+| `affinity` | International transactions affinity cluster | "What did the research show about international transactions or foreign currency on Outlay cards?" |
+| `quarterly` | Q2 2026 quarterly insights teaser | "What is the Q2 2026 insight about manager approval streaks?" |
+
+Output lands in `corpus/demo-drops/` (gitignored). The Markdown file
+is what the admin Slack bot accepts directly. The JSON variant uses
+the `{ id, text, metadata }[]` shape that `moss_index_docs` takes
+through its fast path. Both are safe to drop in Slack; the bot picks
+the right indexer based on the file extension.
+
+The templates are deterministic. Re-running with the same `--type` on
+the same day produces the same file. Pick the template that fits the
+demo flow you want to land.
