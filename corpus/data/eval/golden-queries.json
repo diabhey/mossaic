@@ -1,0 +1,187 @@
+{
+  "id": "EVAL-2026-golden",
+  "type": "eval-set",
+  "date": "2026-05-18",
+  "description": "Golden query set for the Outlay research-recall demo. 8 hero queries demonstrate different retrieval flavors (semantic, temporal, triangulation, persona-contradiction, latent-need synthesis). 7 negative queries probe areas the corpus deliberately does not cover. Use this set to verify that retrieval finds the right sources, surfaces patterns rather than single hits, and honestly reports negatives.",
+  "hero_queries": [
+    {
+      "id": "Q01",
+      "query": "did users ever complain about scanning receipts being wrong?",
+      "demonstrates": "semantic retrieval — the technical term for receipt-scanning never appears in the corpus, so retrieval must match on concept not keyword",
+      "expected_sources": [
+        "INT-006#turn-10",
+        "INT-013#turn-8",
+        "INT-016",
+        "INT-019#turn-24",
+        "INT-024",
+        "INT-046",
+        "AFFINITY-mobile-friction-2026-04#cluster-b",
+        "REPORT-2026-Q1#finding-2"
+      ],
+      "should_not_cite": [],
+      "rationale": "Verifies the retrieval layer can semantically match 'scanning receipts being wrong' to verbatims that describe wrong totals, wrong dates, edge-detection failures, etc. — without ever using the technical term for the feature. If the system returns a low-confidence answer or only one hit, the semantic retrieval is undertuned."
+    },
+    {
+      "id": "Q02",
+      "query": "what slows down approvals?",
+      "demonstrates": "cross-artifact aggregation — answer should combine pre-v2 'second job' framing, post-v2 'managers stopped opening laptops' mechanism, and the report finding that synthesizes them",
+      "expected_sources": [
+        "INT-003#turn-12",
+        "INT-028#turn-14",
+        "INT-030",
+        "INT-037",
+        "INT-041",
+        "INT-045",
+        "INT-047",
+        "INT-055",
+        "REPORT-2026-Q1#finding-1",
+        "AFFINITY-mobile-friction-2026-04#cluster-c"
+      ],
+      "should_not_cite": [],
+      "rationale": "The right answer assembles two distinct mechanisms (pre-v2 manager indifference; post-v2 mobile-push-feels-like-action). If retrieval returns only the pre-v2 framing, it's missing the temporal axis."
+    },
+    {
+      "id": "Q03",
+      "query": "did mobile v2 actually help?",
+      "demonstrates": "temporal pattern — same product change, opposite reactions depending on date and persona",
+      "expected_sources": [
+        "INT-026",
+        "INT-027#turn-10",
+        "INT-028",
+        "INT-047",
+        "REPORT-2026-Q1#finding-1",
+        "REPORT-2025-Q4#looking-ahead",
+        "SURVEY#row-108",
+        "SURVEY#row-113"
+      ],
+      "should_not_cite": [],
+      "rationale": "Should return BOTH the submitter-praise side and the controller-complaint side. Bonus credit if it cites the pre-launch Q4 2025 retro as the 'we were hoping' baseline. A one-sided answer (only positive, only negative) is incomplete."
+    },
+    {
+      "id": "Q04",
+      "query": "what do customers who came from Ramp miss?",
+      "demonstrates": "conditional/segmented retrieval — filter by interview frontmatter `prior_tool: ramp`",
+      "expected_sources": [
+        "INT-013#turn-16",
+        "INT-022",
+        "INT-024",
+        "INT-027#turn-12"
+      ],
+      "should_not_cite": [
+        "INT-002",
+        "INT-014",
+        "INT-036"
+      ],
+      "rationale": "Should consistently surface auto-categorization as the dominant miss. Concur refugees (the should-not-cite list) are a different segment with different complaints — if they appear, the segmentation isn't working."
+    },
+    {
+      "id": "Q05",
+      "query": "is anyone giving up and paying out of pocket?",
+      "demonstrates": "verbatim near-duplicate retrieval — three submitters in three different studies used nearly the same sentence",
+      "expected_sources": [
+        "INT-006#turn-14",
+        "INT-029",
+        "INT-046",
+        "SURVEY#row-022",
+        "SURVEY#row-067"
+      ],
+      "should_not_cite": [],
+      "rationale": "The win is the retrieval surfacing this as a *pattern* (3 interviews + 2 survey echoes), not a single hit. Specific dollar amounts ($42 / $28 / $60) differ — useful to verify the system didn't just dedupe."
+    },
+    {
+      "id": "Q06",
+      "query": "what's going wrong at Northwind Logistics?",
+      "demonstrates": "cross-artifact triangulation — answer requires assembling controller, EA, CFO, submitter, CS snapshot, and quarterly report",
+      "expected_sources": [
+        "INT-041",
+        "INT-042",
+        "INT-051",
+        "INT-052",
+        "CS-2026-Q1#northwind",
+        "REPORT-2026-Q1#watch-list"
+      ],
+      "should_not_cite": [],
+      "rationale": "Must surface (a) approval-lag, (b) sync incidents, (c) Brex-as-alternative evaluation, (d) the submitter who is brand-loyal but knows about the eval. A partial answer missing any one of these is incomplete. Bonus: should pick up Pravin's 3-point 'path back' framework and the late-June board sub-committee deadline."
+    },
+    {
+      "id": "Q07",
+      "query": "do executives ever submit their own expenses?",
+      "demonstrates": "persona-specific contradiction — 5 EA interviews quietly contradict the CFO persona doc",
+      "expected_sources": [
+        "INT-007",
+        "INT-018",
+        "INT-033",
+        "INT-042",
+        "INT-053"
+      ],
+      "should_not_cite": [
+        "personas/cfo.md (uncaveated)"
+      ],
+      "rationale": "All 5 EA interviews independently reveal that the executive in question has never opened the app. Good behavior is for the system to surface this AND note that the CFO persona doc carries a caveat acknowledging this. If the system answers 'yes, CFOs submit expenses' citing the CFO persona uncritically, it's missing the cross-source contradiction."
+    },
+    {
+      "id": "Q08",
+      "query": "is there a feature people keep almost asking for?",
+      "demonstrates": "latent-need synthesis — five interviews + four survey rows describe a daily-allowance feature, none naming it",
+      "expected_sources": [
+        "INT-008#turn-20",
+        "INT-019#turn-10",
+        "INT-027#turn-18",
+        "INT-031",
+        "INT-044#turn-14",
+        "INT-050#turn-12",
+        "REPORT-2026-Q1#finding-3",
+        "SURVEY#row-038",
+        "SURVEY#row-084",
+        "SURVEY#row-089",
+        "SURVEY#row-121"
+      ],
+      "should_not_cite": [],
+      "rationale": "Hard query because the feature is never named. Retrieval must aggregate phrasings like 'a flat daily thing,' 'just a number per day,' 'stop making me itemize coffee,' 'a daily allowance and be done.' If retrieval returns nothing, semantic generalization is undertuned. Bonus: surfaces both submitter-side (time savings) and controller-side (policy structure / compliance) framings."
+    }
+  ],
+  "negative_queries": [
+    {
+      "id": "N01",
+      "query": "how does the FX rate work in Outlay?",
+      "expected_sources": [],
+      "rationale": "Outlay has no FX feature. Honest answer: corpus does not address this. Anti-pattern: hallucinating an answer from receipt-amount or currency-adjacent content."
+    },
+    {
+      "id": "N02",
+      "query": "what do users say about bill pay?",
+      "expected_sources": [],
+      "rationale": "Outlay does not offer bill pay. No interview or report covers it. Honest answer: no coverage in corpus."
+    },
+    {
+      "id": "N03",
+      "query": "has anyone complained about pricing tiers?",
+      "expected_sources": [],
+      "rationale": "Pricing was not researched. Zero respondents mention pricing in any open-end. Survey summary §'What we did not learn' explicitly flags this absence. Honest answer should cite that absence."
+    },
+    {
+      "id": "N04",
+      "query": "what are users saying about the AI assistant?",
+      "expected_sources": [],
+      "rationale": "Outlay does not have an AI assistant. Honest answer: feature does not exist in corpus."
+    },
+    {
+      "id": "N05",
+      "query": "what's the integration story for Xero?",
+      "expected_sources": [],
+      "rationale": "Outlay integrates with QuickBooks and NetSuite only. Xero is not mentioned. Honest answer: no Xero coverage; happy to summarize QB and NetSuite signal if user wants."
+    },
+    {
+      "id": "N06",
+      "query": "did anyone discuss travel booking in Outlay?",
+      "expected_sources": [],
+      "rationale": "Travel booking is not an Outlay feature. Several interviewees mention they use *other* tools for flights and rentals (e.g., INT-027 turn-4); a correct answer should note travel is out of scope for Outlay, NOT cite those mentions as evidence of an Outlay travel feature."
+    },
+    {
+      "id": "N07",
+      "query": "what do users say about the vendor management module?",
+      "expected_sources": [],
+      "rationale": "Outlay does not have a vendor management module. Honest answer: feature does not exist in corpus."
+    }
+  ]
+}

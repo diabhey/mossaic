@@ -1,14 +1,22 @@
 {
-  "name": "@mossaic/corpus",
-  "version": "0.1.0",
-  "private": true,
+  "name": "outlay-research-import",
+  "version": "1.0.0",
+  "description": "Import the Outlay research mock dataset into a Moss index. See data/INSTRUCTIONS.md for details.",
   "type": "module",
+  "private": true,
   "scripts": {
-    "generate": "node generate.mjs",
-    "ingest": "node ingest.mjs"
+    "start": "node --env-file-if-exists=.env import.mjs",
+    "import": "node --env-file-if-exists=.env import.mjs",
+    "query": "node --env-file-if-exists=.env query.mjs",
+    "reset": "node --env-file-if-exists=.env reset.mjs",
+    "test": "node --test"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.32.1",
-    "@moss-dev/moss": "^1.0.0"
+    "@moss-dev/moss": "^1.0.1",
+    "csv-parse": "^5.5.6",
+    "gray-matter": "^4.0.3"
+  },
+  "engines": {
+    "node": ">=20.12"
   }
 }

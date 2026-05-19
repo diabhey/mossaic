@@ -1,0 +1,143 @@
+respondent_id,submitted_at,company_size,role,tenure_months,q1,q2,q3,q4,q5,q6,q7,q8,q9,q10
+001,2025-04-05,midmkt,controller,18,4,5,4,5,3,3,Approval bottleneck,Push notifications for managers,Concur,Make managers actually open the queue
+002,2025-04-07,smb,submitter,3,5,2,4,3,2,3,Receipt capture gets totals wrong,Better scanning,Spreadsheets,Less paperwork
+003,2025-04-10,enterprise,cfo,24,4,4,4,4,3,4,Reporting lag,Real-time burn view,Concur,One number per category per month
+004,2025-04-12,midmkt,ap,9,4,5,4,5,3,3,Mystery transactions without memos,Force memo on flagged items,Concur,Cleaner sync logs
+005,2025-04-15,smb,controller,6,5,4,5,4,2,4,Nothing major,Bulk edit,Nothing,Cleaner mobile
+006,2025-04-17,midmkt,submitter,12,4,3,3,4,2,3,Mobile is slow,Faster app,Ramp,Better mobile experience
+007,2025-04-20,enterprise,ea,30,4,4,4,5,4,3,Approvals stuck on principals,Slack approval,Concur,Easier delegation
+008,2025-04-22,midmkt,controller,14,5,5,4,5,3,3,Policy ambiguity,Better policy surfacing,Concur,Surface policy at swipe time
+009,2025-04-24,smb,submitter,4,5,2,5,3,3,3,Categories,Auto-categorize,Spreadsheets,Less coding
+010,2025-04-27,midmkt,cfo,18,4,4,4,4,3,3,Bifurcated tools,Single dashboard,Concur,Real-time view of category spend
+011,2025-05-01,smb,other,8,4,3,4,4,3,4,Onboarding new hires,Faster card issuance,Nothing,Faster card delivery
+012,2025-05-03,midmkt,submitter,7,4,3,4,4,2,3,Approval delays,Push notifications,Ramp,Faster approvals
+013,2025-05-05,enterprise,cfo,20,3,4,4,4,3,3,QuickBooks sync,Better integration,Concur,Proactive sync alerts
+014,2025-05-08,midmkt,ea,15,5,4,5,5,4,3,Manager-side delays,Slack integration,Concur,My VP needs push to phone
+015,2025-05-10,smb,controller,11,5,4,5,5,3,4,Reconciliation,Bulk edit,Expensify,Less manual reconciliation
+016,2025-05-13,midmkt,submitter,9,4,3,4,4,2,2,Mobile capture is bad,Fix the camera,Ramp,Better receipt scanning
+017,2025-05-15,enterprise,controller,22,3,5,3,5,2,2,Approvals are slow,Escalation rules,Concur,Tighter SLA on approvals
+018,2025-05-17,midmkt,ap,12,4,4,4,5,3,3,Missing memos,Force memo,Concur,Make submitters provide context
+019,2025-05-20,smb,submitter,2,5,2,5,3,2,4,Knowing what is allowed,Show policy at swipe,Nothing,Make policy visible
+020,2025-05-22,midmkt,controller,16,4,5,4,5,3,3,Audit reporting,Better reports,Concur,Granular policy reports
+021,2025-05-25,enterprise,cfo,28,4,4,3,4,3,3,Reporting lag,Live dashboards,Concur,Real-time burn signal
+022,2025-05-27,midmkt,submitter,5,4,2,3,3,2,2,I just gave up and paid out of pocket on a 35 dollar lunch,Make scanning work,Ramp,Stop wasting my time
+023,2025-05-30,smb,controller,9,5,4,5,4,2,4,Bulk editing,Bulk edit,Nothing,Bulk operations
+024,2025-06-02,midmkt,ea,20,4,4,5,5,4,3,Principal approvals delayed,Slack push,Concur,My partner needs reminders
+025,2025-06-05,enterprise,ap,18,3,4,3,5,2,2,QB sync at month-end,Proactive alerts,Concur,Notify me when sync breaks
+026,2025-06-07,smb,submitter,4,5,3,4,4,3,4,Categories,Auto-categorize,Nothing,Smart defaults
+027,2025-06-10,midmkt,cfo,14,4,4,4,4,3,3,Surprise variances,Variance alerts,Concur,Anomaly detection
+028,2025-06-12,midmkt,controller,11,4,5,4,5,3,3,Approvals,Escalation,Concur,Push approvals harder
+029,2025-06-15,smb,other,12,4,4,5,4,3,4,Onboarding,Faster cards,Nothing,Quick start guide
+030,2025-06-17,midmkt,submitter,6,4,3,4,4,2,3,Mobile is sluggish,Faster app,Ramp,Match Ramp speed
+031,2025-06-20,enterprise,ea,26,4,4,4,5,4,3,My exec never opens it,Just let me handle it,Concur,Better delegation
+032,2025-06-22,smb,controller,7,5,3,5,4,3,4,Coding,Bulk coding,Nothing,Faster coding
+033,2025-06-25,midmkt,ap,15,4,4,4,5,3,3,GL coding errors,Bulk edit,Concur,Cleaner exports
+034,2025-06-28,midmkt,submitter,8,4,3,3,4,2,3,Policy ambiguity,Clear rules,Ramp,Tell me what is allowed
+035,2025-07-01,enterprise,controller,30,3,5,3,5,2,2,Auto-approve makes me nervous,Tighter controls,Concur,Do not loosen controls
+036,2025-07-03,smb,cfo,11,4,3,4,3,3,4,Bifurcated tools,One dashboard,Spreadsheets,Single view
+037,2025-07-06,midmkt,submitter,5,5,3,5,4,3,3,Approvals,Faster approvals,Nothing,Speed
+038,2025-07-08,midmkt,submitter,7,4,2,4,3,2,3,Tracking every meal,Daily allowance,Ramp,Flat daily for travel and stop tracking every coffee
+039,2025-07-10,enterprise,cfo,22,4,4,4,4,3,3,Variance reporting,Better dashboards,Concur,Live burn dashboard
+040,2025-07-13,smb,submitter,3,5,2,5,3,2,4,Categories,Auto pick,Nothing,Smart category
+041,2025-07-15,midmkt,controller,13,4,5,4,5,3,3,Audit log,More granularity,Concur,Better policy reports
+042,2025-07-18,midmkt,ea,17,5,4,5,5,4,3,Approval delays,Slack approve,Concur,My VP wants Slack
+043,2025-07-20,enterprise,submitter,11,3,3,3,4,2,2,Mobile,Better app,Concur,Better mobile experience
+044,2025-07-23,midmkt,ap,9,4,4,4,5,3,3,Reconciliation,Better exports,Concur,Cleaner GL feed
+045,2025-07-25,smb,controller,8,5,4,5,4,3,4,Bulk edit,Bulk operations,Nothing,Bulk
+046,2025-07-28,midmkt,submitter,4,4,3,4,4,2,3,Mobile UX,Fix mobile,Ramp,Make mobile better
+047,2025-07-30,enterprise,ap,21,3,4,3,5,3,2,Month-end pain,Better sync,Concur,Predictable sync
+048,2025-08-02,smb,submitter,2,5,2,5,3,3,4,Receipt scans,Better scanning - it keeps getting the date wrong,Nothing,Receipt scanning
+049,2025-08-05,midmkt,cfo,16,4,4,4,4,3,3,Reporting lag,Real-time,Concur,Faster monthly view
+050,2025-08-07,midmkt,controller,14,5,5,4,5,3,3,Approvals,Push to mobile,Concur,Make managers approve
+051,2025-08-10,smb,controller,12,5,4,5,4,3,4,Policy gray areas,Clearer rules,Nothing,Better policy surfacing
+052,2025-08-12,enterprise,cfo,24,4,4,3,4,3,3,Reporting,Live dashboard,Concur,Real-time view
+053,2025-08-15,midmkt,submitter,6,4,3,4,4,2,3,Mobile app slow,Make it faster,Ramp,Faster mobile
+054,2025-08-17,midmkt,ea,19,4,4,4,5,4,3,Manager approvals,Slack,Concur,Slack integration
+055,2025-08-20,smb,ap,7,4,4,4,5,3,4,Coding,Bulk edit,Nothing,Bulk coding
+056,2025-08-22,midmkt,controller,15,4,5,4,5,3,3,Approval lag,Escalations,Concur,Stricter SLAs
+057,2025-08-25,enterprise,submitter,13,3,3,3,4,2,2,Mobile capture wrong,Better camera,Concur,Better receipt scanning
+058,2025-08-27,smb,other,9,4,3,4,4,3,4,Onboarding,Faster cards,Nothing,Quick onboarding
+059,2025-08-30,midmkt,submitter,5,4,2,4,3,2,3,Categories and coding,Auto categorize,Ramp,Auto categories
+060,2025-09-01,midmkt,cfo,18,4,4,4,4,3,3,Bifurcated tools,Unified view,Concur,Single dashboard
+061,2025-09-04,enterprise,controller,28,3,5,3,5,2,2,Audit reporting,More granular reports,Concur,Better policy granularity
+062,2025-09-06,smb,submitter,3,5,2,5,3,3,4,Memos,Less prompting,Nothing,Less friction
+063,2025-09-09,midmkt,ap,11,4,4,4,5,3,3,Missing memos,Force memo on flagged,Concur,Submitter context
+064,2025-09-11,midmkt,submitter,7,4,3,4,4,2,3,Approval delays,Push,Ramp,Faster approvals
+065,2025-09-14,enterprise,ea,22,4,4,4,5,4,3,Principal expensing,Just give me access,Concur,Better delegation
+066,2025-09-16,smb,controller,10,5,4,5,4,3,4,Reconciliation,Bulk edit,Nothing,Faster close
+067,2025-09-19,midmkt,submitter,9,4,2,3,3,2,2,Gave up and paid out of pocket again this month,Make capture reliable,Ramp,Stop wasting my time
+068,2025-09-21,midmkt,controller,12,4,5,4,5,3,3,Policy enforcement,Clearer rules,Concur,Surface policy at swipe
+069,2025-09-24,enterprise,cfo,26,4,4,4,4,3,3,Reporting,Dashboards,Concur,Real-time burn
+070,2025-09-26,smb,submitter,4,5,3,5,4,3,4,Categories,Auto,Nothing,Less coding
+071,2025-09-29,midmkt,submitter,8,4,3,4,4,2,3,Mobile capture,Fix scanning,Ramp,Better camera
+072,2025-10-01,midmkt,ea,16,5,4,5,5,4,3,Manager approvals,Slack push,Concur,Slack
+073,2025-10-04,enterprise,ap,20,3,4,3,5,2,2,Sync errors at month-end,Better alerts,Concur,Proactive sync notifications
+074,2025-10-06,smb,controller,9,5,4,5,4,3,4,Bulk operations,Bulk edit,Nothing,Faster ops
+075,2025-10-09,midmkt,cfo,14,4,4,4,4,3,3,Surprise variances,Variance alerts,Concur,Anomaly alerts
+076,2025-10-11,midmkt,submitter,6,4,3,4,4,2,3,Mobile is slow,Faster app,Ramp,Match Ramp
+077,2025-10-14,enterprise,controller,30,3,5,3,5,2,2,Approval delays,Escalation,Concur,Tighter SLAs
+078,2025-10-16,smb,submitter,3,5,2,5,3,2,4,Receipt scanning,Better capture,Nothing,Less manual fix
+079,2025-10-19,midmkt,ap,10,4,4,4,5,3,3,Coding errors,Bulk fix,Concur,Cleaner exports
+080,2025-10-21,midmkt,submitter,7,4,3,4,4,2,3,Categories,Auto,Ramp,Auto-categorize
+081,2025-10-24,enterprise,ea,24,4,4,4,5,4,3,Exec never opens app,Better delegation,Concur,Power-user mode for EAs
+082,2025-10-26,smb,controller,11,5,4,5,4,3,4,Policy ambiguity,Clear rules,Nothing,Clearer policy
+083,2025-10-29,midmkt,cfo,17,4,4,4,4,3,3,Reporting lag,Live dashboards,Concur,Real-time
+084,2026-02-15,midmkt,submitter,15,5,3,5,4,5,3,Honestly nothing right now - new app is great,Trip view to group expenses,Ramp,A flat daily number when traveling would save me hours
+085,2025-11-02,midmkt,controller,13,4,5,4,5,3,3,Approvals stuck,Push notifications,Concur,Push to managers
+086,2025-11-05,enterprise,cfo,22,4,4,4,4,3,3,Reporting,Live dashboards,Concur,One number per category
+087,2025-11-07,smb,submitter,4,5,3,5,4,3,4,Categories,Smart defaults,Nothing,Auto category
+088,2025-11-10,midmkt,submitter,8,4,3,4,4,2,3,Mobile app issues,Fix it,Ramp,Better mobile
+089,2025-11-12,midmkt,submitter,6,4,2,4,3,2,3,Tracking every breakfast and lunch,Daily allowance for travel,Ramp,Daily allowance when on the road
+090,2025-11-15,enterprise,controller,32,3,5,3,5,2,2,Audit gaps,Better reports,Concur,More audit granularity
+091,2025-11-17,smb,other,10,4,3,4,4,3,4,Onboarding,Faster issuance,Nothing,Onboarding speed
+092,2025-11-20,midmkt,ap,13,4,4,4,5,3,3,Mystery transactions,Force memo,Concur,Cleaner data in
+093,2025-11-22,midmkt,submitter,5,4,3,4,4,2,3,Approval delays,Push notifications,Ramp,Faster approvals
+094,2025-11-25,enterprise,ea,19,4,4,4,5,4,3,Principal approvals delayed,Slack,Concur,Slack approval
+095,2025-11-27,smb,submitter,2,5,2,5,3,3,4,Categories,Smart pick,Nothing,Less manual
+096,2025-11-30,midmkt,controller,15,4,5,4,5,3,3,Audit reporting,Granular reports,Concur,Better audit logs
+097,2025-12-02,midmkt,cfo,20,4,4,4,4,3,3,Reporting,Real-time,Concur,Live dashboard
+098,2025-12-05,enterprise,ap,23,3,4,3,5,2,2,Sync errors,Proactive alerts,Concur,Better sync reliability
+099,2025-12-07,smb,controller,8,5,4,5,4,3,4,Reconciliation,Bulk edit,Nothing,Less manual
+100,2025-12-10,midmkt,submitter,7,4,3,4,4,2,3,Mobile sluggish,Faster app,Ramp,Speed
+101,2025-12-12,midmkt,controller,12,4,5,4,5,3,3,Policy enforcement,Clearer rules,Concur,Surface policy
+102,2025-12-15,enterprise,cfo,28,4,4,4,4,3,3,Bifurcated tools,Unified view,Concur,Single dashboard
+103,2025-12-17,smb,submitter,3,5,2,5,3,3,4,Receipt scanning,Better capture,Nothing,Better scanning
+104,2025-12-20,midmkt,ea,18,5,4,5,5,4,3,Manager approvals slow,Slack push,Concur,Slack integration
+105,2025-12-22,midmkt,submitter,9,4,3,4,4,2,3,Mobile is just clunky,Make it less clunky,Ramp,Better mobile
+106,2026-01-02,enterprise,controller,30,3,5,3,5,2,1,Approvals are slower since the mobile update,Tighter approval SLAs,Concur,Make managers open laptops again
+107,2026-01-05,smb,submitter,4,5,3,5,4,4,4,Categories,Smart defaults,Nothing,Smart pick
+108,2026-01-07,midmkt,submitter,8,5,3,5,5,5,3,The new app is fast,Just keep going,Ramp,Keep improving
+109,2026-01-10,midmkt,cfo,21,4,4,4,4,3,3,Reporting,Real-time burn,Concur,Live dashboards
+110,2026-01-12,enterprise,ap,25,3,4,3,5,3,2,Sync at month end,Better sync reliability,Concur,Predictable sync
+111,2026-01-15,smb,controller,10,5,4,5,4,4,4,Bulk edit,Bulk operations,Nothing,Bulk
+112,2026-01-17,midmkt,submitter,11,5,4,5,5,5,3,Nothing right now,Trip grouping,Ramp,Trip view
+113,2026-01-20,midmkt,controller,14,4,5,4,5,3,2,Approval lag is worse since mobile update,Force managers to open laptop or escalate,Concur,Push approvals harder
+114,2026-01-22,enterprise,cfo,24,4,4,4,4,3,3,Reporting,Live dashboards,Concur,Real-time view
+115,2026-01-25,smb,submitter,2,5,3,5,3,5,4,The new app,Nothing keep going,Nothing,Honestly its great
+116,2026-01-27,midmkt,ea,20,5,4,5,5,5,3,Manager approvals,Slack push,Concur,Slack
+117,2026-01-30,midmkt,submitter,6,5,3,5,4,5,3,App is good now,More auto categorize,Ramp,Auto categorize
+118,2026-02-01,enterprise,controller,32,3,5,3,5,2,1,Mobile approvals are not happening,Force approval action,Concur,Better approver enforcement
+119,2026-02-04,smb,cfo,12,4,3,4,4,4,4,Bifurcated tools,Unified view,Spreadsheets,Single dashboard
+120,2026-02-06,midmkt,submitter,9,5,3,5,5,5,3,Nothing,Trip view,Ramp,Trip grouping
+121,2026-02-09,midmkt,submitter,5,5,3,5,4,5,3,Tracking each meal,Stop making me itemize every coffee - daily allowance would be great,Ramp,Daily allowance when traveling
+122,2026-02-11,enterprise,ap,22,3,4,3,5,3,2,Sync at close,Proactive alerts,Concur,Sync reliability
+123,2026-02-14,smb,submitter,3,5,3,5,3,4,4,Categories,Smart picks,Nothing,Auto
+124,2026-02-16,midmkt,controller,16,4,5,4,5,3,2,Approval lag post update,Push harder,Concur,Stricter SLAs
+125,2026-02-19,midmkt,cfo,18,4,4,4,4,3,3,Reporting,Live dashboard,Concur,Real-time
+126,2026-02-21,enterprise,ea,25,4,4,4,5,5,3,Exec approvals delayed,Slack push,Concur,Slack
+127,2026-02-24,smb,controller,9,5,4,5,4,4,4,Bulk operations,Bulk edit,Nothing,Bulk
+128,2026-02-26,midmkt,submitter,7,5,3,5,4,5,3,Mobile is good now,More auto,Ramp,Smart defaults
+129,2026-03-01,enterprise,controller,28,3,5,3,5,2,1,Approvals delayed because managers ignore mobile,Real escalation,Concur,Force action on stale approvals
+130,2026-03-03,midmkt,ap,11,4,4,4,5,3,3,Coding errors,Bulk fix,Concur,Cleaner exports
+131,2026-03-06,smb,submitter,4,5,3,5,4,4,4,Categories,Auto,Nothing,Less manual
+132,2026-03-08,midmkt,submitter,10,5,4,5,5,5,3,App is excellent,Trip view,Ramp,Trip grouping
+133,2026-03-11,midmkt,cfo,22,4,4,4,4,3,3,Reporting,Real-time,Concur,Live dashboards
+134,2026-03-13,enterprise,cfo,26,4,4,4,4,3,3,Bifurcated tools,Unified view,Concur,Single source
+135,2026-03-16,smb,submitter,3,5,3,5,3,4,4,Receipt capture,Better scanning,Nothing,Less manual fix
+136,2026-03-18,midmkt,controller,17,4,5,4,5,3,2,Approvals lag,Force action,Concur,Stricter SLAs
+137,2026-03-21,enterprise,ap,24,3,4,3,5,3,2,Sync,Better reliability,Concur,Proactive alerts
+138,2026-03-23,midmkt,ea,21,5,4,5,5,5,3,Manager approvals delayed,Slack approve,Concur,Slack integration
+139,2026-03-26,smb,other,11,4,3,4,4,4,4,Onboarding,Faster cards,Nothing,Quick start
+140,2026-04-01,midmkt,submitter,8,5,3,5,4,5,3,App is fast now,Trip grouping,Ramp,Trip view
+141,2026-04-08,enterprise,controller,30,3,5,3,5,2,1,Approval queue is stale since the mobile update,Push harder or escalate to my desk,Concur,Bring back the laptop habit somehow
+142,2026-04-15,midmkt,submitter,6,5,3,5,4,5,3,Nothing major,Just keep going,Ramp,Keep improving the mobile
