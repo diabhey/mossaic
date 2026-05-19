@@ -1,0 +1,17 @@
+[project]
+name = "mossaic-voice-agent-livekit"
+version = "0.1.0"
+description = "Mossaic voice agent (LiveKit-direct path with Moss retrieval)"
+requires-python = ">=3.11"
+dependencies = [
+    "livekit-agents>=1.2.0",
+    "livekit-plugins-silero>=1.0.0",
+    "livekit-plugins-turn-detector>=1.0.0",
+    "moss>=1.0.0",
+    "asyncpg>=0.30.0",
+    "python-dotenv>=1.0.0",
+    # onnxruntime 1.26 dropped macOS arm64 wheels. Silero VAD and the
+    # turn-detector plugin both depend on onnxruntime, so we pin to the
+    # last version that still ships them for arm64.
+    "onnxruntime<1.26",
+]
