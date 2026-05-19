@@ -7,7 +7,8 @@ automated argus TUI flow and the fully manual host-systemd flow.
 | Surface | Deploy target | Path |
 |---|---|---|
 | `web/` | Vercel | [§ Web](#web--vercel) |
-| `voice-agent/` | Moss platform | [§ Voice agent](#voice-agent--moss-managed-deploy) |
+| `voice-agent/` (primary) | Moss platform | [§ Voice agent](#voice-agent--moss-managed-deploy) |
+| `voice-agent-livekit/` (secondary) | LiveKit Cloud | [§ Voice agent (LiveKit Cloud)](#voice-agent-livekit--livekit-cloud) |
 | `admin/` | Your own VM (argus-driven or manual) | [§ Admin](#admin--with-argus) / [§ manual](#admin--without-argus) |
 
 ---
@@ -243,6 +244,51 @@ moss-agent deploy
 
 `moss-agent deploy` replaces the running worker on Moss's side. There
 is no separate restart or rolling-deploy step - the CLI handles it.
+
+---
+
+## Voice agent (LiveKit Cloud)
+
+`voice-agent-livekit/` is the secondary voice-agent path. Same Moss
+retrieval, same Neon logging schema, same data-channel payload as the
+primary `voice-agent/`. What differs:
+
+- Uses the raw LiveKit `AgentSession` instead of `MossAgentSession`.
+- Speech-to-Text / Language Model / Text-to-Speech are explicit
+  provider plugins (Deepgram, OpenAI, Cartesia) rather than resolved
+  by the Moss platform.
+- Deploys to LiveKit Cloud via `lk agent deploy` instead of
+  `moss-agent deploy`.
+
+Deploy:
+
+```bash
+cd voice-agent-livekit
+cp .env.example .env       # populate every key
+uv sync
+./deploy.sh                # wraps lk agent deploy
+```
+
+Push runtime secrets to the LiveKit secret store the same way as the
+primary path:
+
+```bash
+lk agent list                              # note the agent ID
+lk agent update-secrets \
+  --id CA_xxxxxxxxxxxx \
+  --secrets-file .env \
+  --ignore-empty-secrets
+```
+
+`lk agent update-secrets` triggers an automatic worker restart.
+
+The primary and secondary paths must not be deployed against the same
+web frontend simultaneously. To switch, redeploy the desired path and
+flip the web token-mint route to point at the corresponding session
+endpoint.
+
+See [`../voice-agent-livekit/README.md`](../voice-agent-livekit/README.md)
+for the per-component reference.
 
 ---
 

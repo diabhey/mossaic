@@ -1,14 +1,19 @@
 # Mossaic
 
-Voice-first developer showcase for [Moss](https://moss.dev) semantic
-search, paired with an OpenClaw-powered enterprise backend for the
-employees who curate the knowledge.
+Voice-first research recall, powered by [Moss](https://moss.dev) semantic
+search. Ask aloud, hear answers grounded in real user research within a
+second, cited to the source session or document.
 
-The public surface is a landing page where a customer clicks one
-button, talks to a voice agent, and hears answers grounded in Moss in
-sub-10ms. The employee surface is an OpenClaw powered Slack bot in a private Slack Channel, supported by a full enterprise backend - Moss read+write(openclaw plugin) plus Neon SQL(tool) - running as a host-level systemd unit on an provisioned cloud VM.
+The use case shipped in this repo is a fictional business-spend product
+called **Outlay**. The corpus is 207 documents of user research:
+interviews, an onboarding survey, persona documents, customer success
+notes, quarterly reports, and an affinity map. Anyone on the product
+team queries it by voice on the web. Researchers add new artifacts by
+dropping files into a private Slack channel, where an OpenClaw bot
+auto-indexes them. New content is live on the voice agent's very next
+turn.
 
-**Live demo:** <https://mossaic-l1m5tx2ov-mossaic.vercel.app/>
+**Live demo:** <https://mossaic.vercel.app/>
 
 ## Live-update, no redeploy
 
@@ -140,29 +145,65 @@ trust-boundary discussion and component map.
 
 ```
 mossaic/
-├── web/                # Next.js 16 landing page + voice widget + hybrid-search demo (Vercel)
-├── voice-agent/        # Python LiveKit worker - agent.py, Dockerfile, deploy.sh wrapper (Moss-managed)
-├── admin/              # OpenClaw gateway - host-level systemd unit on an argus VM
-│   ├── agents/         #   concierge agent
-│   ├── extensions/     #   moss-knowledge, neon-sql, rate-limiter, opik-openclaw
+├── web/                  # Next.js 16 landing page + voice widget + hybrid-search demo (Vercel)
+├── voice-agent/          # Primary: Python LiveKit worker on Moss-managed runtime
+├── voice-agent-livekit/  # Secondary: same retrieval, raw LiveKit Cloud worker with explicit providers
+├── admin/                # OpenClaw gateway - host-level systemd unit on an argus VM
+│   ├── agents/           #   concierge agent (SOUL.md)
+│   ├── extensions/       #   moss-knowledge, neon-sql, rate-limiter, opik-openclaw
 │   ├── openclaw.config.json
 │   └── slack-app-manifest.yml
-├── scripts/            # bootstrap.sh, mossaic-admin.service, seed-neon.{sh,sql}
-├── docs/               # deploy, slack-setup, system-design, maintenance, diagrams/
-├── .sops.yaml          # sops+age creation rules (age recipient for sealed env)
-└── .env.enc            # sops-encrypted admin secrets (decrypted on the VM by bootstrap.sh)
+├── corpus/               # Outlay research dataset + import scripts (npm run import)
+├── scripts/              # bootstrap.sh, mossaic-admin.service, seed-neon.{sh,sql}
+├── docs/                 # deploy, slack-setup, system-design, maintenance, diagrams/
+├── .sops.yaml            # sops+age creation rules (age recipient for sealed env)
+└── .env.enc              # sops-encrypted admin secrets (decrypted on the VM by bootstrap.sh)
 ```
+
+Per-component READMEs cover setup, environment, and deploy specifics:
+
+- [`web/README.md`](./web/README.md) - Next.js client, voice widget, hybrid-search panel
+- [`voice-agent/README.md`](./voice-agent/README.md) - primary voice worker (Moss-managed)
+- [`voice-agent-livekit/README.md`](./voice-agent-livekit/README.md) - secondary worker (raw LiveKit Cloud)
+- [`admin/README.md`](./admin/README.md) - OpenClaw gateway, Slack concierge, plugins
+- [`corpus/README.md`](./corpus/README.md) - Outlay dataset shape, hero queries, layout choices, import script
 
 ## Deploy
 
 Three surfaces, each ships independently:
 
-- `web/` → Vercel
-- `voice-agent/` → Moss-managed infra (`./deploy.sh deploy`)
-- `admin/` → your own VM (argus-automated or manual `scripts/bootstrap.sh`)
+- `web/` to Vercel
+- `voice-agent/` to Moss-managed infra (`./deploy.sh deploy`). The
+  secondary `voice-agent-livekit/` ships to LiveKit Cloud with its own
+  `deploy.sh`; both paths target the same Moss index.
+- `admin/` to your own VM (argus-automated or manual
+  `scripts/bootstrap.sh`)
 
 Full walkthrough - env vars, sops/age workflow, per-surface
 troubleshooting - lives in [`docs/deploy.md`](./docs/deploy.md).
+
+## Corpus
+
+The voice agent and Slack concierge both query the `outlay-research`
+Moss index. The dataset is fictional but coherent: 55 interviews, a
+142-respondent onboarding survey, four personas, an enterprise
+customer success snapshot, two quarterly research reports, an affinity
+map, and an eight-query evaluation set. See
+[`corpus/README.md`](./corpus/README.md) for the full schema, the
+hero queries the index is designed to answer, and the import script.
+
+To rebuild the index from scratch:
+
+```bash
+cd corpus
+npm install
+cp sample.env .env       # add your Moss credentials
+npm run import           # default Layout 1: single index "outlay-research"
+```
+
+Two alternative layouts exist (Layout 2 and 3 split the same documents
+across two or three indexes for "voice vs synthesized findings" or
+router-pattern demos). Set `OUTLAY_LAYOUT=2` or `OUTLAY_LAYOUT=3`.
 
 ## Documentation
 
@@ -175,6 +216,8 @@ troubleshooting - lives in [`docs/deploy.md`](./docs/deploy.md).
   trust boundaries, component map.
 - [`docs/maintenance.md`](./docs/maintenance.md) - post-deploy tuning,
   hardening (bind modes), concurrency knobs, moss-knowledge tuning.
+- [`DEMO.md`](./DEMO.md) - end-to-end demo script with sample voice
+  queries and the Slack ingest walkthrough.
 
 ## License
 

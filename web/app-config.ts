@@ -14,9 +14,9 @@ export interface AppConfig {
 
 export const APP_CONFIG: AppConfig = {
   companyName: "Mossaic",
-  pageTitle: "Mossaic — Voice Shopping Assistant",
+  pageTitle: "Mossaic. Ask your research, out loud.",
   pageDescription:
-    "Talk to your product catalog. Find, compare, and ask — hands-free.",
+    "Voice recall across user interviews, surveys, persona documents, and customer success notes. Grounded in real user words, cited to source.",
   supportsChatInput: true,
   supportsVideoInput: false,
   supportsScreenShare: false,

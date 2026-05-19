@@ -2,14 +2,42 @@
 
 ## Overview
 
-**Mossaic** is a voice-first reference application built on [Moss](https://moss.dev), the sub-10ms hybrid semantic search engine. It exists to let a developer *hear* how fast Moss is: land on a page, click one button, start talking, and get grounded answers streamed back through a voice agent. Moss is the knowledge substrate for every surface in this repo - the LLM only speaks what Moss retrieves.
+**Mossaic** is a voice-first reference application built on [Moss](https://moss.dev), the sub-10ms hybrid semantic search engine. It exists to let a developer *hear* how fast Moss is: land on a page, click one button, start talking, and get grounded answers streamed back through a voice agent. Moss is the knowledge substrate for every surface in this repo - the language model only speaks what Moss retrieves.
+
+The corpus is `outlay-research`, a fictional but coherent business
+spend management dataset: 55 user interviews, a 142-respondent
+onboarding survey, four persona documents, an enterprise customer
+success snapshot, two quarterly research reports, and an affinity
+map. See [`../corpus/README.md`](../corpus/README.md) for the full
+schema and the eight hero queries the index is designed to answer.
 
 Mossaic has two trust surfaces that share a single Moss index:
 
-- A **public surface** (`web/` + `voice-agent/`) that *reads* from Moss through the voice pipeline and an Alpha Slider playground.
-- An **admin surface** (`admin/`) that *reads and writes* to Moss through an OpenClaw gateway on Slack.
+- A **public surface** (`web/` + `voice-agent/` or `voice-agent-livekit/`)
+  that *reads* from Moss through the voice pipeline and an Alpha
+  Slider playground.
+- An **admin surface** (`admin/`) that *reads and writes* to Moss
+  through an OpenClaw gateway on Slack.
 
-Knowledge flows from admin → Moss → public with no redeploy. One index, two audiences, one latency budget.
+Knowledge flows from admin to Moss to public with no redeploy. One index, two audiences, one latency budget.
+
+### Two voice-agent paths
+
+There are two interchangeable voice-agent implementations. They
+return the same data, log to the same Neon table, and emit the same
+data-channel payload to the web client. Only the worker wrapper and
+deployment target differ.
+
+| Path | Wrapper | Speech-to-Text / Language Model / Text-to-Speech | Deploy target |
+|------|---------|----------------|---------------|
+| `voice-agent/` (primary) | `MossAgentSession` | Resolved by the Moss platform at boot | `moss-agent deploy` to Moss-managed infrastructure |
+| `voice-agent-livekit/` (secondary) | `AgentSession` | Explicit provider plugins (Deepgram, OpenAI, Cartesia) | `lk agent deploy` to LiveKit Cloud |
+
+Pick the primary path for the platform-managed footprint the showcase
+has used to date. Pick the secondary when you want explicit control
+over the audio stack or a reference implementation for the Moss +
+LiveKit integration document. Both should not be deployed against the
+same web frontend simultaneously.
 
 ## Architecture
 
@@ -90,7 +118,8 @@ index, numbered per flow rather than across the whole graph:
 | Surface | Tech | Responsibility |
 |---|---|---|
 | `web/` | Next.js 16, React 19, Tailwind 4, `@livekit/components-react`, `@moss-dev/moss`, `@moss-tools/voice-server` | Landing page, voice widget, chat transcript, Alpha Slider playground, Moss-managed token-mint API route, Moss server action. Read-only Moss access. |
-| `voice-agent/` | Python 3.12, `moss-voice-agent-manager`, `moss`, `asyncpg` | Runs on the Moss voice runtime via `MossAgentSession` (drop-in for LiveKit `AgentSession`). STT/LLM/TTS are resolved from the Moss platform at boot. Intercepts every user turn via `on_user_turn_completed`, queries Moss unconditionally, injects top-k as a system message, lets the LLM answer. Publishes per-turn Moss latency to the browser over the data channel. Writes one row per session to Neon `voice_sessions` (room, started_at, turn_count, turns, ended_at) for analytics. |
+| `voice-agent/` (primary) | Python 3.12, `moss-voice-agent-manager`, `moss`, `asyncpg` | Runs on the Moss voice runtime via `MossAgentSession` (drop-in for LiveKit `AgentSession`). Speech-to-Text / Language Model / Text-to-Speech are resolved from the Moss platform at boot. Intercepts every user turn via `on_user_turn_completed`, queries Moss with a metadata filter suppressing survey-row noise, injects top-k as a system message, lets the language model answer. Publishes per-turn Moss latency to the browser over the data channel. Writes one row per session to Neon `voice_sessions` (room, started_at, turn_count, turns, ended_at) for analytics. |
+| `voice-agent-livekit/` (secondary) | Python 3.12, `livekit-agents`, `moss`, `asyncpg`, explicit provider plugins | Same retrieval and logging behavior as the primary, with the raw LiveKit `AgentSession` and explicit Speech-to-Text (Deepgram), Language Model (OpenAI), and Text-to-Speech (Cartesia) plugin strings. Deploys via `lk agent deploy` to LiveKit Cloud. Useful when you want explicit control over the audio stack or a reference for the Moss + LiveKit integration document. |
 | `admin/` | OpenClaw, Slack Socket Mode, pluggable LLM (`ADMIN_LLM_MODEL`, default `openai/gpt-4o-mini`) | Employee-facing concierge agent. Full Moss read+write + Neon read. Loads three in-repo plugins from `admin/extensions/`: **`moss-knowledge`** (index/query/add-docs tools against the shared Moss index), **`neon-sql`** (read-only SQL against Neon), **`rate-limiter`** (per-user throttle via an in-process sliding window). `opik-openclaw` is present in the repo but disabled until OPIK creds land. |
 | Moss platform | `@moss-dev/moss` v1.0.0 / `moss` Python SDK, `moss-voice-agent-manager`, `@moss-tools/voice-server` | Single Moss project hosts both the hybrid index (BM25 + vector, tunable `alpha`) and the voice runtime (WebRTC + STT + LLM + TTS). One project ID, one key, no separate LiveKit/STT/LLM/TTS credentials. |
 | Neon Postgres | Serverless Postgres | Analytics store. Written by `voice-agent/` (one row per voice session via `asyncpg`) and read by `admin/` through the `neon-sql` OpenClaw plugin. The admin connection string is scoped to a read-only role. |

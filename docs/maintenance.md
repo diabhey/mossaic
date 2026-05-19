@@ -6,6 +6,13 @@ Everything in this doc assumes the droplet is already live via
 when you're tuning Mossaic for real traffic, hardening the attack
 surface, or diagnosing something after a quiet week.
 
+For per-component operations (rebuilding the Moss index, configuring
+the Slack manifest, swapping the concierge language model) see the
+README in each component directory: [`../web/README.md`](../web/README.md),
+[`../voice-agent/README.md`](../voice-agent/README.md),
+[`../admin/README.md`](../admin/README.md), and
+[`../corpus/README.md`](../corpus/README.md).
+
 ## Routine ops
 
 ### Tail the gateway

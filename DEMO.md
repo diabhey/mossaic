@@ -1,130 +1,189 @@
-# Mossaic Demo Guide — UX Research Recall
+# Mossaic Demo Guide
 
-A hands-on demo script for showing Mossaic's UX research recall use case end to end. Two surfaces (voice on web, Slack admin) and two flows (query and ingest). Read top to bottom for a 15-20 minute live demo.
+A hands-on script for showing Mossaic end to end. Two surfaces (voice
+on the web, Slack admin), one shared Moss index, fifteen to twenty
+minutes top to bottom. Read sequentially.
 
-## Setup (one-time)
+## What the audience is about to see
+
+A voice-first research recall system. The fictional product the
+research is about is **Outlay**, a business spend management product
+(corporate cards, expense approvals). The Moss index holds 207
+research artifacts: 55 user interviews, a 142-respondent onboarding
+survey, four persona documents, an enterprise customer success
+snapshot, two quarterly reports, and an affinity map. None of it is
+real. All of it is internally consistent.
+
+Anyone on the product team queries the corpus by voice. Researchers
+add new artifacts by uploading them in a private Slack channel where
+an OpenClaw bot reads and indexes them. New content is queryable on
+the voice agent's very next turn.
+
+## Setup
+
+The local repository is already pointed at the live index. To rebuild
+from scratch:
 
 ```bash
-# 1. Ingest the seed transcripts (5 hand-written samples ship with the repo)
 cd corpus
-pnpm install
-MOSS_PROJECT_ID=... MOSS_PROJECT_KEY=... MOSS_INDEX_NAME=outlay_research node ingest.mjs
-
-# 2. (Optional) Generate the remaining 50 transcripts with Claude
-ANTHROPIC_API_KEY=sk-... node generate.mjs
-# then re-run ingest.mjs
-
-# 3. Build the sample PDFs for the Slack ingest demo
-bash build-artifacts.sh
-
-# 4. Point both runtime surfaces at the new index
-#    web/.env.local and voice-agent/.env should set:
-MOSS_INDEX_NAME=outlay_research
+npm install
+cp sample.env .env             # add MOSS_PROJECT_ID and MOSS_PROJECT_KEY
+npm run import                 # builds the outlay-research index
 ```
 
----
+Verify the live state:
 
-## Surface 1: Voice agent (public-facing)
+```bash
+node list-indexes.mjs          # should list outlay-research with 207 docs
+```
 
-Open the web app, hit the talk button, walk through this with each audience persona. The voice agent grounds every reply in fresh Moss retrieval, so each query should return cross-study clips that don't share keywords with the question.
+Both runtime surfaces are already pointed at `MOSS_INDEX_NAME=outlay-research`
+in their deployed environments (Vercel for web, LiveKit secret store
+for voice-agent, sops-sealed `.env.enc` for the admin gateway).
 
-### Audience persona A — PM planning the next mobile release
+## Surface 1: Voice on the web (public)
 
-*Goal: "I want to know what users actually said about the mobile capture experience."*
+Open <https://mossaic.vercel.app/>, click the orb, and walk through
+the audience personas below. Every reply is grounded in fresh Moss
+retrieval, so cross-study clips will surface even when they share no
+keywords with the question.
 
-1. **"Did users ever complain about the receipt scanner being wrong?"**
-   Expect: hits from S1-04 (Sofia's $487 → $48), S3-09 (Jin's Starbucks/Italian mixup), and the affinity map. None contain the word "OCR." This is the loud Moss moment.
-2. **"What happens to the app when employees are flying or offline?"**
-   Expect: S1-04 (Singapore flight, lost five receipts).
-3. **"How do users feel about the policy warnings in the app?"**
-   Expect: S1-04 ("disappointed teacher") and S5-07 ("compliance lecture"). Different studies, different personas, same theme expressed in different words.
+### Persona A. Product Manager planning the next mobile release
 
-### Audience persona B — Designer redesigning manager approval
+Goal: understand what users actually said about mobile capture.
+
+1. **"Did users ever complain about scanning receipts being wrong?"**
+   The corpus never uses the term "OCR". Three near-verbatim
+   complaints surface from three separate studies. This is the
+   semantic-retrieval demonstration moment.
+2. **"What slows down approvals?"**
+   Two distinct mechanisms surface. Pre-mobile-version-two: manager
+   indifference. Post-mobile-version-two: push notifications that
+   feel like action without being action.
+3. **"Did mobile version two actually help?"**
+   Temporal pattern. The same product change shows opposite reactions
+   depending on date and persona.
+
+### Persona B. Designer looking at approval ergonomics
 
 1. **"What's most painful for managers when approving expenses?"**
-   Expect: S5-07 (bulk approve missing), S2-02 (queue ergonomics), S4-03 (controller multitasking on vendor calls).
-2. **"Have managers ever been routed expenses for people who don't report to them anymore?"**
-   Expect: S5-07's Marco anecdote, where Devon is still approving expenses for someone who transferred teams in October.
-3. **"What do managers do today to make approvals faster?"**
-   Expect: S2-02 (junior pre-filters first pass), S4-03 (multitasking on a vendor call she doesn't need to be on).
+   Triangulates across interviews, customer success notes, and one
+   persona document.
+2. **"Do executives ever submit their own expenses?"**
+   Persona contradiction. Executive Assistant interviews say no.
+   The Chief Financial Officer persona document is written as if
+   yes.
 
-### Audience persona C — Researcher synthesizing across studies
+### Persona C. User Experience Researcher synthesizing across studies
 
-1. **"Across all the research, what are the recurring themes about NetSuite or QuickBooks integration?"**
-   Expect: S2-02, S4-01, S4-03. Multi-study, multi-quarter aggregation.
-2. **"Did anyone tell us they trust a Google Sheet more than the platform's own dashboard?"**
-   Expect: S4-03 (Aditi specifically) and the persona doc and the Q1 insights report. Near-verbatim quote.
-3. **"What did finance admins say about reconciling at month-end?"**
-   Expect: S2-02 (prior-period adjustment) and S4-03 (re-opening books) cluster.
+1. **"What do customers who came from Ramp miss?"**
+   Segmented retrieval by `prior_tool` metadata.
+2. **"What's going wrong at Northwind Logistics?"**
+   Cross-artifact triangulation. The account shows up in interviews,
+   in the customer success snapshot, and in a quarterly report.
+3. **"Is anyone giving up and paying out of pocket?"**
+   Pattern recognition. Three near-verbatim quotes across three
+   distinct studies.
 
-### Audience persona D — CS Manager checking themes ahead of a customer call
+### Persona D. Customer Success Manager checking themes before a call
 
-1. **"Have employees ever said they don't know when their reimbursement will arrive?"**
-   Expect: S3-09 (Jin), other S3 sessions, and the onboarding survey artifact.
-2. **"What do new employees experience in the first two weeks?"**
-   Expect: S3 study cluster plus the onboarding survey.
-3. **"Have customers told us they put expenses on their personal card?"**
-   Expect: S3-09 (Jin's monitor and the card decline).
+1. **"Did Meridian Pediatrics raise compliance concerns?"**
+   Sole-mention finding. One healthcare account raises it. No other
+   healthcare account does, including much larger ones.
+2. **"Is there a feature people keep almost asking for?"**
+   Latent-need synthesis. Five separate interviewees describe the
+   same need without ever naming the feature (per diem / daily
+   allowance). The agent surfaces the cluster.
 
-### Audience persona E — Exec / leadership
+### Persona E. Executive or Leadership
 
-1. **"If we could fix one thing tomorrow for users, what would it be?"**
-   Expect: synthesis across the magic-wand answers in S1-04 (plane reliability), S2-02 (bulk approve), S3-09 (reimbursement tracker), S4-03 (reconciled dashboard), S5-07 (bulk approve with rules), and the Q1 insights report.
-2. **"What's the biggest pain point for our largest finance admin customers?"**
-   Expect: bulk approve plus dashboard reliability, drawing from the CS snapshot and S4 transcripts.
-3. **"What's at risk in our enterprise tier this quarter?"**
-   Expect: CS snapshot with named anonymized accounts and renewal hinges.
+1. **"If we could fix one thing tomorrow, what would users want?"**
+   Cross-artifact aggregation. The agent stitches the magic-wand
+   answers across the corpus.
 
-### Negative-result tests
+### Negative queries (the right answer is no answer)
 
-These should NOT return anything, which is a healthy failure mode to demo:
+These probe topics the corpus deliberately does not cover. A correct
+response is "the research does not address this," not a confabulation.
 
-- **"Did anyone mention biometric authentication?"** → null
-- **"What did users say about the iPad app?"** → null (no iPad app exists)
+- "What does Outlay charge?" (pricing absent by design)
+- "Does Outlay support Xero?"
+- "What's the AI assistant like?"
+- "How does Outlay handle travel booking?"
 
-Showing the agent decline to make something up is half of the demo's credibility.
+Confident hallucinated answers to any of these are a red flag worth
+flagging on the spot. Showing the agent decline to invent is half the
+demonstration.
 
----
+## Surface 2: Slack admin (internal)
 
-## Surface 2: Slack admin (backend ingest)
+The admin path demonstrates the live-update flow. Drop a document into
+the knowledge channel, watch the bot index it, then ask the voice
+agent about its contents. No redeploy, no cache bust.
 
-This is where internal employees curate the index. Demo the live-update path: drop a PDF, ask the voice agent for content from it, see it appear, all with no redeploy.
+### Drop a new artifact
 
-### Five sample artifacts, five uploader personas
+1. Open the Slack workspace, navigate to the channel that
+   `SLACK_KNOWLEDGE_CHANNEL_ID` points at (defaults to `#knowledge-mgmt`).
+2. Drag a research document in. The bot accepts PDF, DOCX, PPTX, XLSX,
+   ODT, RTF, CSV, HTML, MD, TXT, or pre-shaped JSON (`{id, text, metadata}[]`).
+3. Reply to the upload with `@Mossaic please read and index this`.
+4. The bot calls `read_pdf` (or `read_document`), then routes the
+   parsed content to the right indexer:
+   - JSON arrays already in `{id, text, metadata}[]` shape go through
+     `moss_index_docs` (fastest, no language model classification).
+   - Frequently-asked-question or paragraph-structured prose goes
+     through `moss_index_structured`.
+   - Unstructured prose goes through `moss_index` (chunked).
+5. The bot replies with the number of entries indexed, the document
+   identifier range, and the job identifier.
 
-The `corpus/artifacts/` directory has five sample PDFs, each authored by a different internal team member. Drop them into the admin Slack channel in this order to show variety in content shape and provenance.
+### Verify the live-update path
 
-| # | Uploader | Role | Artifact | What to ask the voice agent after upload |
-|---|----------|------|----------|------------------------------------------|
-| 1 | Maya Chen | UX Researcher | Affinity Map: Mobile Capture | "What did the affinity map say about offline failures?" |
-| 2 | Sasha Lee | PM | Persona: The Stretched Controller | "What does our finance admin persona say about anti-personas?" |
-| 3 | Diego Alvarez | Researcher | Onboarding Drop-off Survey Q2 2026 | "What was the response rate on the onboarding survey?" / "How many respondents considered switching tools?" |
-| 4 | Yuki Tanaka | CS Manager (Enterprise) | Enterprise CS Snapshot | "Which enterprise accounts are at retention risk?" / "What's the renewal hinge for customer B?" |
-| 5 | Priya Shah | Head of Research | Quarterly Insights Report Q1 2026 | "What were the top three insights from Q1?" |
+Immediately after the bot confirms, re-open the voice agent in the
+browser and ask a question only the new document can answer. The
+excerpts will include the new content. No deploy, no cache bust.
 
-### How to drop a PDF in Slack
+### Inspection commands worth showing
 
-1. In Slack, go to the `#mossaic-knowledge` channel (or wherever `SLACK_KNOWLEDGE_CHANNEL_ID` points).
-2. Drag the PDF in.
-3. Reply with `@mossaic please read and index this`.
-4. The OpenClaw bot calls `read_pdf`, which the `moss-knowledge` extension's `after_tool_call` hook auto-indexes into Moss.
-5. The next voice-agent turn already sees the new content. No redeploy.
+| Slack prompt | Tool called | What it shows |
+|--------------|-------------|---------------|
+| `@Mossaic status` | `moss_status` | Every index in the Moss project with document counts |
+| `@Mossaic search "phantom feature"` | `moss_query` | Top results with similarity scores |
+| `@Mossaic what's in the index?` | `moss_get_index` | Document count, embedding model, last update |
+| `@Mossaic how many voice sessions yesterday?` | `neon_sql` | Read-only analytics against the Neon `voice_sessions` table |
 
-### What this demonstrates
+## The closing question
 
-- **Heterogeneous content shapes.** Raw transcripts, persona docs, survey results, CS notes, and executive summaries all live in the same Moss index. The voice agent can return any of them in response to one query.
-- **Multi-author provenance.** Five different internal personas contribute. Metadata tracks who.
-- **Live update.** Content uploaded in Slack is queryable on the voice agent's next turn. The boundary between public and employee surfaces is the capability layer (read vs read+write), not the data layer. Both share one Moss project.
-- **Cross-artifact retrieval.** A single query can pull a transcript quote AND a CS snapshot finding AND a survey stat. That's the cross-document, cross-author, cross-time semantic aggregation Moss enables.
+End the voice portion with:
 
----
+> "Across all our research, what is the single biggest pain point our
+> customers describe, and what is the evidence for it?"
 
-## The Moss moment
+The agent will stitch excerpts across interviews, the customer
+success snapshot, the survey summary, and the quarterly reports. The
+phrase "biggest pain point" appears in none of those documents. That
+cross-artifact, cross-study, cross-author semantic aggregation is the
+point: it is the question shape that nothing else answers under a
+second.
 
-End the demo with this question, voice:
+## Common questions during the demo
 
-> **"What is the single biggest pain point for our customers, and what's the evidence?"**
+**"Why is the voice latency so low?"** Moss returns sub-10ms on every
+query. The voice agent calls Moss in parallel with the language model,
+not before it, so retrieval is effectively free in the user's
+perceived response time.
 
-You should get back excerpts from raw transcripts, the CS snapshot, the survey artifact, and the quarterly report — across personas, studies, and artifact types — retrieved semantically. None of those documents contain the literal phrase "biggest pain point."
+**"Are the responses being fabricated?"** Every reply is grounded in
+the excerpts retrieved that turn. The system prompt tells the agent to
+say so plainly when the corpus does not answer the question. The
+negative queries above are the on-the-spot way to demonstrate this.
 
-That cross-artifact, cross-study, cross-author semantic aggregation is what makes Moss the protagonist of the demo. It's not the latency. It's not the unification. It's the question shape that nothing else can answer in under a second.
+**"Can the index hold real research?"** Yes. The shape is meant to be
+representative of a small product team's research repository. The
+import script is in `corpus/import.mjs` and handles upserts (running
+it twice is safe).
+
+**"What happens when a researcher adds a new artifact?"** Drop the
+file in Slack, ask the bot to index it, and the next voice turn sees
+it. The demo above shows this end to end.
