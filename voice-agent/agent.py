@@ -132,7 +132,15 @@ class MossaicAgent(Agent):
             results = await self.moss.query(
                 self.index_name,
                 user_query,
-                QueryOptions(top_k=5, alpha=0.8),
+                QueryOptions(
+                    top_k=5,
+                    alpha=0.8,
+                    # Suppress 142 short survey-row docs that otherwise
+                    # flood top-K and drown out interview/report excerpts.
+                    # Only honored when load_index succeeded at boot;
+                    # silently ignored on cloud-query fallback.
+                    filter={"field": "type", "condition": {"$ne": "survey-response"}},
+                ),
             )
             moss_ms = round((time.perf_counter() - t0) * 1000, 1)
         except Exception:

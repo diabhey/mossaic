@@ -56,7 +56,12 @@ export async function searchMoss(
   const res = await getClient().query(indexName, trimmed, {
     topK: options?.topK ?? 10,
     alpha: options?.alpha ?? 0.5,
-  });
+    // Suppress 142 short survey-row docs that otherwise flood top-K and
+    // drown out interview/report excerpts. Only honored when the index
+    // is locally loaded (ensureIndexLoaded above); ignored on cloud
+    // fallback.
+    filter: { field: "type", condition: { $ne: "survey-response" } },
+  } as Parameters<MossClient["query"]>[2]);
 
   return {
     results: res.docs.map((d) => ({
