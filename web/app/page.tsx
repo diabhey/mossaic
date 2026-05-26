@@ -1,4 +1,4 @@
-import { SiteHeader } from "@/components/site-header";
+import { SiteHeader, GitHubIcon } from "@/components/site-header";
 import { SystemDiagram } from "@/components/architecture/system-diagram";
 import { VoiceWidget } from "@/components/voice-agent/voice-widget";
 
@@ -68,21 +68,21 @@ export default function Home() {
                 a single Moss SDK. No ingestion pipeline, no content
                 management system, no redeploy.
               </p>
-              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-[11px] font-medium uppercase tracking-[0.15em]">
+              <div className="mt-4 flex flex-wrap items-center gap-3">
                 <a
                   href="https://github.com/diabhey/mossaic"
                   target="_blank"
                   rel="noreferrer"
-                  className="text-[#2d5016] transition-colors hover:text-[#1a3a0f]"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#2d5016] px-4 py-2 text-[11px] font-medium uppercase tracking-[0.15em] text-[#fafaf8] shadow-sm transition-colors hover:bg-[#1a3a0f]"
                 >
-                  GitHub →
+                  <GitHubIcon className="h-3.5 w-3.5" />
+                  View on GitHub
                 </a>
-                <span className="text-neutral-300" aria-hidden>·</span>
                 <a
                   href="https://github.com/diabhey/mossaic/blob/main/docs/deploy.md"
                   target="_blank"
                   rel="noreferrer"
-                  className="text-[#2d5016] transition-colors hover:text-[#1a3a0f]"
+                  className="text-[11px] font-medium uppercase tracking-[0.15em] text-[#2d5016] transition-colors hover:text-[#1a3a0f]"
                 >
                   Quick start →
                 </a>
