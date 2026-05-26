@@ -14,8 +14,7 @@ schema and the eight hero queries the index is designed to answer.
 Mossaic has two trust surfaces that share a single Moss index:
 
 - A **public surface** (`web/` + `voice-agent/` or `voice-agent-livekit/`)
-  that *reads* from Moss through the voice pipeline and an Alpha
-  Slider playground.
+  that *reads* from Moss through the voice pipeline.
 - An **admin surface** (`admin/`) that *reads and writes* to Moss
   through an OpenClaw gateway on Slack.
 
@@ -52,9 +51,8 @@ flowchart LR
 
     subgraph Vercel["Vercel · web/"]
         direction TB
-        Landing["Landing page<br/>voice widget · hybrid-search demo"]
+        Landing["Landing page<br/>voice widget"]
         TokenAPI["/api/connection-details<br/>token mint"]
-        SearchAction["searchMoss<br/>server action"]
     end
 
     subgraph MossPlatform["Moss platform (managed)"]
@@ -89,9 +87,6 @@ flowchart LR
     VA -->|"V6 · retrieve · alpha=0.8"| MossIdx
     VA -->|"V7 · log session"| Neon
 
-    Landing -->|"S1 · query (parallel)"| SearchAction
-    SearchAction -->|"S2 · read · alpha=0.5"| MossIdx
-
     Employee -->|"A1 · message"| Slack
     Slack <-->|"A2 · Socket Mode"| OC
     MK -->|"A3 · read + write"| MossIdx
@@ -101,26 +96,23 @@ flowchart LR
     class MossIdx,VoiceRT,VA moss
 ```
 
-**Reading the arrows.** Three independent flows share the same Moss
+**Reading the arrows.** Two independent flows share the same Moss
 index, numbered per flow rather than across the whole graph:
 
 - **`V1-V7`** - voice turn. Serial within the turn. Steps `V1-V5` are
   the one-time connection setup; `V5-V7` repeat on every utterance.
-- **`S1-S2`** - hybrid-search demo. Runs in parallel with the voice
-  flow (both originate from the same landing page but are
-  independent round-trips).
-- **`A1-A4`** - admin. Independent of the public flows entirely.
-  `A3` writes to the same Moss index that `V6` / `S2` read -
-  changes land with no redeploy.
+- **`A1-A4`** - admin. Independent of the public flow entirely.
+  `A3` writes to the same Moss index that `V6` reads, so changes
+  land with no redeploy.
 
 ## Components
 
 | Surface | Tech | Responsibility |
 |---|---|---|
-| `web/` | Next.js 16, React 19, Tailwind 4, `@livekit/components-react`, `@moss-dev/moss`, `@moss-tools/voice-server` | Landing page, voice widget, chat transcript, Alpha Slider playground, Moss-managed token-mint API route, Moss server action. Read-only Moss access. |
+| `web/` | Next.js 16, React 19, Tailwind 4, `@livekit/components-react`, `@moss-tools/voice-server` | Landing page, voice widget, chat transcript, Moss-managed token-mint API route. No direct Moss access from this surface. |
 | `voice-agent/` (primary) | Python 3.12, `moss-voice-agent-manager`, `moss`, `asyncpg` | Runs on the Moss voice runtime via `MossAgentSession` (drop-in for LiveKit `AgentSession`). Speech-to-Text / Language Model / Text-to-Speech are resolved from the Moss platform at boot. Intercepts every user turn via `on_user_turn_completed`, queries Moss with a metadata filter suppressing survey-row noise, injects top-k as a system message, lets the language model answer. Publishes per-turn Moss latency to the browser over the data channel. Writes one row per session to Neon `voice_sessions` (room, started_at, turn_count, turns, ended_at) for analytics. |
 | `voice-agent-livekit/` (secondary) | Python 3.12, `livekit-agents`, `moss`, `asyncpg`, explicit provider plugins | Same retrieval and logging behavior as the primary, with the raw LiveKit `AgentSession` and explicit Speech-to-Text (Deepgram), Language Model (OpenAI), and Text-to-Speech (Cartesia) plugin strings. Deploys via `lk agent deploy` to LiveKit Cloud. Useful when you want explicit control over the audio stack or a reference for the Moss + LiveKit integration document. |
-| `admin/` | OpenClaw, Slack Socket Mode, pluggable LLM (`ADMIN_LLM_MODEL`, default `openai/gpt-4o-mini`) | Employee-facing concierge agent. Full Moss read+write + Neon read. Loads three in-repo plugins from `admin/extensions/`: **`moss-knowledge`** (index/query/add-docs tools against the shared Moss index), **`neon-sql`** (read-only SQL against Neon), **`rate-limiter`** (per-user throttle via an in-process sliding window). `opik-openclaw` is present in the repo but disabled until OPIK creds land. |
+| `admin/` | OpenClaw, Slack Socket Mode, pluggable LLM (`ADMIN_LLM_MODEL`, default `openai/gpt-4o-mini`) | Employee-facing concierge agent. Full Moss read+write + Neon read. Loads three in-repo plugins from `admin/extensions/`: **`moss-knowledge`** (index/query/add-docs tools against the shared Moss index), **`neon-sql`** (read-only SQL against Neon), **`rate-limiter`** (per-user throttle via an in-process sliding window). |
 | Moss platform | `@moss-dev/moss` v1.0.0 / `moss` Python SDK, `moss-voice-agent-manager`, `@moss-tools/voice-server` | Single Moss project hosts both the hybrid index (BM25 + vector, tunable `alpha`) and the voice runtime (WebRTC + STT + LLM + TTS). One project ID, one key, no separate LiveKit/STT/LLM/TTS credentials. |
 | Neon Postgres | Serverless Postgres | Analytics store. Written by `voice-agent/` (one row per voice session via `asyncpg`) and read by `admin/` through the `neon-sql` OpenClaw plugin. The admin connection string is scoped to a read-only role. |
 
@@ -128,7 +120,7 @@ index, numbered per flow rather than across the whole graph:
 
 The two-surface split is load-bearing.
 
-- **Public surface** holds Moss credentials that can only `loadIndex` and `query`. The server action in `web/app/actions.ts` and the `MossClient` in `voice-agent/agent.py` never call `add_docs`, `index`, or any write endpoint. Browser code never sees the Moss key at all - both the voice agent's Moss client and the `searchMoss` server action run on infrastructure the customer does not touch. Voice session tokens are minted per-session in `web/app/api/connection-details/route.ts` via `@moss-tools/voice-server`; the Moss project key stays on the server.
+- **Public surface** holds no Moss credentials of its own; the voice path goes through Moss-minted tokens. The `MossClient` in `voice-agent/agent.py` only calls `loadIndex` and `query`, never `add_docs`, `index`, or any write endpoint. Voice session tokens are minted per-session in `web/app/api/connection-details/route.ts` via `@moss-tools/voice-server`; the Moss project key stays on the server.
 - **Admin surface** holds the same Moss project credentials but uses them with write tools (`moss_add_docs`, `moss_index`) plus Neon SQL access. It is only reachable through a Slack workspace allowlist enforced in `admin/openclaw.config.json`. There is no HTTP surface exposed to the internet.
 
 Both surfaces point at the **same `MOSS_PROJECT_ID` and `MOSS_INDEX_NAME`**. The boundary is not at the data layer - it is at the *capability* layer. That is deliberate: it models how real teams run Moss in production, and it means a document indexed by an employee in Slack is queryable by a customer on the landing page within the next voice turn.
@@ -219,10 +211,6 @@ the same Moss index the voice agent is querying, so an indexed
 document is live on the next customer turn. No deploy, no cache
 bust.
 
-The Alpha Slider on `web/` is the same shape in miniature: a
-debounced server action calls Moss with a new `alpha`, and the
-playground shows re-ranked results. One index, one key, one re-rank.
-
 ### Voice-agent deploy
 
 ```mermaid
@@ -263,7 +251,7 @@ command.
 
 ## Scaling and deploy
 
-- **`web/`** deploys to **Vercel**. It is a standard Next.js 16 app with a server action and one API route. No background workers. The Moss server action and the token-mint route are idempotent and stateless, so the web tier scales horizontally with zero config. Vercel's free tier is enough for the showcase and Moss covers any upgrades; Cloudflare Workers via OpenNext was evaluated and deferred because `@moss-dev/moss-core` ships napi-rs native bindings with no WASI variant (see [`docs/deploy.md`](./deploy.md) for the diagnosis - revisit if the SDK lands a pure-JS build).
+- **`web/`** deploys to **Vercel**. It is a standard Next.js 16 app with one API route (the token-mint endpoint). No background workers. The token-mint route is idempotent and stateless, so the web tier scales horizontally with zero config. Vercel's free tier is enough for the showcase and Moss covers any upgrades; Cloudflare Workers via OpenNext was evaluated and deferred because `@moss-dev/moss-core` ships napi-rs native bindings with no WASI variant (see [`docs/deploy.md`](./deploy.md) for the diagnosis - revisit if the SDK lands a pure-JS build).
 - **`voice-agent/`** deploys to the **Moss platform** via `moss-agent deploy`. `MossAgentSession` registers with the platform at boot, fetches its provider config, and picks up jobs as rooms are created. Horizontal scaling is handled by the platform - no Fly machines, no LiveKit Cloud account, no worker pool to babysit. Moss is queried per turn, so Moss throughput is the effective ceiling, which in practice is far above the voice concurrency ceiling.
 - **`admin/`** runs on an **argus-provisioned VM** as a host-level `mossaic-admin.service` systemd unit. No containers, no sidecars - rate-limit counters live in-process and Neon/Moss are the only external stateful dependencies. Slack Socket Mode means no inbound port is exposed; the gateway dials out. Argus-provisioned or manually deployed via `scripts/bootstrap.sh` - see [`docs/deploy.md`](./deploy.md). Neon Postgres is managed externally.
 - **Moss** is managed cloud. One project covers the hybrid index AND the voice runtime - `MOSS_PROJECT_ID` + `MOSS_PROJECT_KEY` + `MOSS_VOICE_AGENT_ID` are the only credentials any surface needs. The trust boundary between public and admin is the set of SDK methods each surface is allowed to call, not a separate set of keys.

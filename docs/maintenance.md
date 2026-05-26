@@ -192,26 +192,6 @@ Tuning notes:
   filesystem, not in the service working dir). Wipe it after a large
   index rebuild to avoid stale embeddings.
 
-## Observability (when ready to turn it on)
-
-The `opik-openclaw` plugin is currently disabled
-(`admin/openclaw.config.json:147-149`). Re-enable once the sealed
-`.env` has `OPIK_API_KEY` and `OPIK_BASE_URL`:
-
-```json
-"opik-openclaw": {
-  "enabled": true,
-  "config": {
-    "apiKey": "${OPIK_API_KEY}",
-    "baseUrl": "${OPIK_BASE_URL}"
-  }
-}
-```
-
-Opik traces every LLM call, tool call, and retrieval - useful for
-debugging concierge behavior and keeping costs honest. Without it,
-your only window into tool invocations is the journal.
-
 ## Neon (admin DB)
 
 The `neon-sql` extension connects via `DATABASE_URL` in `.env`. There

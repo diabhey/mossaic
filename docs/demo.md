@@ -173,9 +173,7 @@ memory.
 
 The web client's role is purely a token mint plus a WebRTC
 participant. The Moss project key never reaches the browser. See
-`web/app/api/connection-details/route.ts` for the token endpoint and
-`web/app/actions.ts` for the parallel hybrid-search server action
-that backs the page's text-search panel.
+`web/app/api/connection-details/route.ts` for the token endpoint.
 
 ---
 

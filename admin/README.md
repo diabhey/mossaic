@@ -22,9 +22,6 @@ index from a private Slack channel.
   - **`neon-sql`** - read-only SQL against the Neon `voice_sessions`
     table, with a 2-second statement timeout.
   - **`rate-limiter`** - per-sender sliding-window throttle.
-  - **`opik-openclaw`** - traces for every language model call,
-    tool invocation, and retrieval. Currently disabled in config
-    pending OPIK credentials.
 
 The admin gateway has **read and write access** to the same Moss
 index the public voice agent reads from. That is the trust split:

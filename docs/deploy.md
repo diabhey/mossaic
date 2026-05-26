@@ -340,7 +340,6 @@ cd web
 vercel link              # link the project (prompts for team + name)
 vercel env add MOSS_PROJECT_ID production
 vercel env add MOSS_PROJECT_KEY production
-vercel env add MOSS_INDEX_NAME production
 vercel env add MOSS_VOICE_AGENT_ID production
 vercel --prod
 ```
@@ -358,14 +357,12 @@ vercel --prod
    ```
    MOSS_PROJECT_ID
    MOSS_PROJECT_KEY          # mark as sensitive
-   MOSS_INDEX_NAME
    MOSS_VOICE_AGENT_ID
    ```
 
 5. Push to `main` and Vercel auto-builds, runs `next build`, and
-   deploys. `actions.ts` (the Alpha Slider Moss server action) and
-   `/api/connection-details` (the `@moss-tools/voice-server` token
-   mint) deploy as Vercel serverless functions. The native
+   deploys. `/api/connection-details` (the `@moss-tools/voice-server`
+   token mint) deploys as a Vercel serverless function. The native
    `@moss-dev/moss-core` bindings work out of the box on Vercel's
    Node runtime; no configuration needed.
 

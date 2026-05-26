@@ -40,9 +40,10 @@ with explicit speech-to-text, language-model, and text-to-speech
 providers. Same retrieval path, no proprietary glue.
 
 **For enterprise.** Curation happens inside Slack, where research is
-already written up. Who's in the private channel is who can write to
-the index; the voice surface only reads. Every session is logged to
-Neon Postgres for audit. Each surface deploys independently
+already written up. An OpenClaw allowlist gates access to the bot to
+the private channel's members; the bot is the only thing that writes
+to the index, and the voice surface only reads. Every session is
+logged to Neon Postgres for audit. Each surface deploys independently
 (`web/` to Vercel, `voice-agent/` to Moss-managed infra, `admin/`
 to your own VM with sops-encrypted secrets and systemd) but all
 three hit one Moss project, so the boundary between public and
@@ -62,9 +63,8 @@ flowchart LR
 
     subgraph Vercel["Vercel · web/"]
         direction TB
-        Landing["Landing page<br/>voice widget · hybrid-search demo"]
+        Landing["Landing page<br/>voice widget"]
         TokenAPI["/api/connection-details<br/>token mint"]
-        SearchAction["searchMoss<br/>server action"]
     end
 
     subgraph MossPlatform["Moss platform (managed)"]
@@ -99,9 +99,6 @@ flowchart LR
     VA -->|"V6 · retrieve · alpha=0.8"| MossIdx
     VA -->|"V7 · log session"| Neon
 
-    Landing -->|"S1 · query (parallel)"| SearchAction
-    SearchAction -->|"S2 · read · alpha=0.5"| MossIdx
-
     Employee -->|"A1 · message"| Slack
     Slack <-->|"A2 · Socket Mode"| OC
     MK -->|"A3 · read + write"| MossIdx
@@ -111,22 +108,18 @@ flowchart LR
     class MossIdx,VoiceRT,VA moss
 ```
 
-**Reading the arrows.** Three independent flows share the same Moss
+**Reading the arrows.** Two independent flows share the same Moss
 index, numbered per flow rather than across the whole graph:
 
 - **`V1–V7`** - voice turn. Serial within the turn. Steps `V1–V5` are
   the one-time connection setup; `V5–V7` repeat on every utterance.
-- **`S1–S2`** - hybrid-search demo. Runs in parallel with the voice
-  flow (both originate from the same landing page but are
-  independent round-trips).
-- **`A1–A4`** - admin. Independent of the public flows entirely.
-  `A3` writes to the same Moss index that `V6` / `S2` read -
-  changes land with no redeploy.
+- **`A1–A4`** - admin. Independent of the public flow entirely.
+  `A3` writes to the same Moss index that `V6` reads, so changes
+  land with no redeploy.
 
 ### Per-turn sequence
 
-Flowchart shows topology; this sequence shows the turn-by-turn timing
-- including which steps fan out in parallel:
+Flowchart shows topology; this sequence shows the turn-by-turn timing:
 
 ```mermaid
 sequenceDiagram
@@ -147,18 +140,11 @@ sequenceDiagram
     loop per voice turn
         C->>VR: 7. speech (audio)
         VR->>VA: 8. transcript (STT)
-
-        par retrieval and search run independently
-            VA->>MI: 9a. retrieve (alpha=0.8)
-            MI-->>VA: 9b. grounded docs (<10ms)
-        and hybrid-search demo (if user is typing)
-            L->>MI: query (alpha=0.5)
-            MI-->>L: results
-        end
-
-        VA->>VA: 10. LLM generate
-        VA->>VR: 11. TTS audio
-        VR-->>C: 12. agent speech
+        VA->>MI: 9. retrieve (alpha=0.8)
+        MI-->>VA: 10. grounded docs (<10ms)
+        VA->>VA: 11. LLM generate
+        VA->>VR: 12. TTS audio
+        VR-->>C: 13. agent speech
     end
 ```
 
@@ -169,12 +155,12 @@ trust-boundary discussion and component map.
 
 ```
 mossaic/
-├── web/                  # Next.js 16 landing page + voice widget + hybrid-search demo (Vercel)
+├── web/                  # Next.js 16 landing page + voice widget (Vercel)
 ├── voice-agent/          # Primary: Python LiveKit worker on Moss-managed runtime
 ├── voice-agent-livekit/  # Secondary: same retrieval, raw LiveKit Cloud worker with explicit providers
 ├── admin/                # OpenClaw gateway - host-level systemd unit on an argus VM
 │   ├── agents/           #   concierge agent (SOUL.md)
-│   ├── extensions/       #   moss-knowledge, neon-sql, rate-limiter, opik-openclaw
+│   ├── extensions/       #   moss-knowledge, neon-sql, rate-limiter
 │   ├── openclaw.config.json
 │   └── slack-app-manifest.yml
 ├── corpus/               # Outlay research dataset + import scripts (npm run import)
@@ -186,11 +172,11 @@ mossaic/
 
 Per-component READMEs cover setup, environment, and deploy specifics:
 
-- [`web/README.md`](./web/README.md) - Next.js client, voice widget, hybrid-search panel
+- [`web/README.md`](./web/README.md) - Next.js client and voice widget
 - [`voice-agent/README.md`](./voice-agent/README.md) - primary voice worker (Moss-managed)
 - [`voice-agent-livekit/README.md`](./voice-agent-livekit/README.md) - secondary worker (raw LiveKit Cloud)
 - [`admin/README.md`](./admin/README.md) - OpenClaw gateway, Slack concierge, plugins
-- [`corpus/README.md`](./corpus/README.md) - Outlay dataset shape, hero queries, layout choices, import script
+- [`corpus/README.md`](./corpus/README.md) - import script, layouts, troubleshooting (paired with [`corpus/DATASET.md`](./corpus/DATASET.md) for the dataset itself)
 
 ## Deploy
 
@@ -213,8 +199,9 @@ Moss index. The dataset is fictional but coherent: 55 interviews, a
 142-respondent onboarding survey, four personas, an enterprise
 customer success snapshot, two quarterly research reports, an affinity
 map, and an eight-query evaluation set. See
-[`corpus/README.md`](./corpus/README.md) for the full schema, the
-hero queries the index is designed to answer, and the import script.
+[`corpus/DATASET.md`](./corpus/DATASET.md) for the schema, embedded
+patterns, and hero queries, or [`corpus/README.md`](./corpus/README.md)
+for the import script and operational details.
 
 To rebuild the index from scratch:
 
