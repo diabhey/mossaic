@@ -31,42 +31,64 @@ export default function Home() {
       {/* Architecture (scroll target) */}
       <section
         id="architecture"
-        className="scroll-mt-8 flex flex-col items-center px-4 pb-16 pt-8 sm:px-8 sm:pb-20 sm:pt-12"
+        className="scroll-mt-8 flex flex-col items-center px-4 pb-16 pt-12 sm:px-8 sm:pb-20 sm:pt-16"
       >
-        <div className="mb-10 max-w-3xl sm:mb-14">
+        <div className="mb-10 w-full max-w-5xl sm:mb-14">
           <h2 className="text-center font-serif text-3xl italic tracking-tight text-neutral-900 sm:text-4xl">
             Two surfaces. One Moss index.
           </h2>
-          <ul className="mt-6 grid gap-3 text-sm leading-relaxed text-neutral-600 sm:mt-8 sm:grid-cols-2 sm:gap-x-8 sm:gap-y-4 sm:text-base">
-            <li>
-              <span className="font-medium text-[#2d5016]">Voice flow.</span>{" "}
-              The customer taps the orb. The web tier mints a LiveKit
-              token, the browser opens a WebRTC room, the Python
-              worker on the Moss platform joins and runs one Moss
-              query per turn. The language model only speaks what
-              Moss retrieves.
-            </li>
-            <li>
-              <span className="font-medium text-[#a85f3a]">Admin flow.</span>{" "}
-              An employee uploads a research artifact or asks the bot
-              in a private Slack channel. OpenClaw routes the message
-              to the concierge agent, which calls its{" "}
-              <span className="font-mono text-[0.9em] text-neutral-700">
-                moss-knowledge
-              </span>{" "}
-              plugin to read the file and write structured entries
-              straight into the same index.
-            </li>
-            <li className="sm:col-span-2">
-              <span className="font-medium text-neutral-900">
-                Shared substrate.
-              </span>{" "}
-              Both flows meet at one Moss index. There is no
-              ingestion pipeline, no content management system, no
-              redeploy between them. A transcript uploaded at 14:02
-              is answerable by voice at 14:03.
-            </li>
-          </ul>
+
+          <div className="mt-8 grid gap-8 sm:mt-10 sm:grid-cols-2 sm:gap-x-12">
+            {/* Research teams */}
+            <div>
+              <span className="font-mono text-[10px] uppercase tracking-wider text-[#2d5016]">
+                For research teams
+              </span>
+              <p className="mt-2 text-sm leading-relaxed text-neutral-600 sm:text-base">
+                Anyone on the team asks aloud on the web. Researchers
+                curate the same corpus from a private Slack channel
+                where they already write up findings. A transcript
+                dropped at 14:02 is answerable by voice at 14:03.
+              </p>
+              <p className="mt-3 text-[10px] uppercase tracking-[0.15em] text-neutral-500">
+                Product Manager · Designer · Researcher · Customer
+                Success · Executive
+              </p>
+            </div>
+
+            {/* Developers */}
+            <div>
+              <span className="font-mono text-[10px] uppercase tracking-wider text-[#a85f3a]">
+                For developers
+              </span>
+              <p className="mt-2 text-sm leading-relaxed text-neutral-600 sm:text-base">
+                A Next.js client, a Python voice agent on the
+                Moss-managed runtime, and an OpenClaw gateway in
+                Slack. Every retrieval and every write goes through
+                a single Moss SDK. No ingestion pipeline, no content
+                management system, no redeploy.
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-[11px] font-medium uppercase tracking-[0.15em]">
+                <a
+                  href="https://github.com/diabhey/mossaic"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[#2d5016] transition-colors hover:text-[#1a3a0f]"
+                >
+                  GitHub →
+                </a>
+                <span className="text-neutral-300" aria-hidden>·</span>
+                <a
+                  href="https://github.com/diabhey/mossaic/blob/main/docs/deploy.md"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[#2d5016] transition-colors hover:text-[#1a3a0f]"
+                >
+                  Quick start →
+                </a>
+              </div>
+            </div>
+          </div>
         </div>
         <SystemDiagram />
       </section>
