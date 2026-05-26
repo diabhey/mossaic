@@ -26,6 +26,39 @@ truth, not a cached copy of one.
 
 **Live demo:** <https://mossaic.vercel.app/>
 
+## Deploy
+
+A voice agent grounded in Moss, served from Vercel, can be live in
+**about thirty minutes**. Three steps, in order:
+
+1. **Create the Moss index.** `cd corpus && cp sample.env .env`, add
+   `MOSS_PROJECT_ID` and `MOSS_PROJECT_KEY` from
+   <https://portal.usemoss.dev>, then `npm install && npm start`.
+   Lands 207 documents in an index named `outlay-research`.
+   [Details](./docs/deploy.md#1-create-the-moss-index-from-the-corpus).
+2. **Ship the voice agent.** `cd voice-agent`, populate `.env` with the
+   four Moss values, install `moss-agent-cli`, then `./deploy.sh deploy`.
+   The worker registers with the Moss runtime and picks up rooms.
+   [Details](./docs/deploy.md#2-voice-agent-moss-managed-deploy).
+3. **Push the web client.** `cd web`, `vercel link`, add
+   `MOSS_PROJECT_ID`, `MOSS_PROJECT_KEY`, and `MOSS_VOICE_AGENT_ID` as
+   production env vars, then `vercel --prod`. The landing page mints
+   participant tokens and connects users to the voice agent over WebRTC.
+   [Details](./docs/deploy.md#3-web-vercel).
+
+The optional surfaces light up the full enterprise story:
+
+- **`admin/` on your own VM** runs the OpenClaw + Slack curation
+  gateway (argus-automated or manual `scripts/bootstrap.sh`).
+  [Details](./docs/deploy.md#optional-admin-gateway-and-slack).
+- **`voice-agent-livekit/` on LiveKit Cloud** is the secondary voice
+  path with explicit speech-to-text, language model, and text-to-speech
+  providers.
+  [Details](./docs/deploy.md#optional-voice-agent-livekit-cloud).
+
+Full deploy reference (env vars, sops-age workflow, per-surface
+troubleshooting): [`docs/deploy.md`](./docs/deploy.md).
+
 ## Two audiences, one architecture
 
 **For OpenClaw developers.** [`admin/`](./admin/) is a vanilla
@@ -177,20 +210,6 @@ Per-component READMEs cover setup, environment, and deploy specifics:
 - [`voice-agent-livekit/README.md`](./voice-agent-livekit/README.md) - secondary worker (raw LiveKit Cloud)
 - [`admin/README.md`](./admin/README.md) - OpenClaw gateway, Slack concierge, plugins
 - [`corpus/README.md`](./corpus/README.md) - import script, layouts, troubleshooting (paired with [`corpus/DATASET.md`](./corpus/DATASET.md) for the dataset itself)
-
-## Deploy
-
-Three surfaces, each ships independently:
-
-- `web/` to Vercel
-- `voice-agent/` to Moss-managed infra (`./deploy.sh deploy`). The
-  secondary `voice-agent-livekit/` ships to LiveKit Cloud with its own
-  `deploy.sh`; both paths target the same Moss index.
-- `admin/` to your own VM (argus-automated or manual
-  `scripts/bootstrap.sh`)
-
-Full walkthrough - env vars, sops/age workflow, per-surface
-troubleshooting - lives in [`docs/deploy.md`](./docs/deploy.md).
 
 ## Corpus
 
