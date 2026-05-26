@@ -85,15 +85,13 @@
     "allow": [
       "moss-knowledge",
       "neon-sql",
-      "rate-limiter",
-      "opik-openclaw"
+      "rate-limiter"
     ],
     "load": {
       "paths": [
         "/opt/openclaw/repo/admin/extensions/moss-knowledge",
         "/opt/openclaw/repo/admin/extensions/neon-sql",
-        "/opt/openclaw/repo/admin/extensions/rate-limiter",
-        "/opt/openclaw/repo/admin/extensions/opik-openclaw"
+        "/opt/openclaw/repo/admin/extensions/rate-limiter"
       ]
     },
     "entries": {
@@ -126,9 +124,6 @@
         "config": {
           "maxRequestsPerMinute": 30
         }
-      },
-      "opik-openclaw": {
-        "enabled": false
       }
     }
   }
