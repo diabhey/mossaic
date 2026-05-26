@@ -8,22 +8,46 @@ The use case shipped in this repo is a fictional business-spend product
 called **Outlay**. The corpus is 207 documents of user research:
 interviews, an onboarding survey, persona documents, customer success
 notes, quarterly reports, and an affinity map. Anyone on the product
-team queries it by voice on the web. Researchers add new artifacts by
-dropping files into a private Slack channel, where an OpenClaw bot
-auto-indexes them. New content is live on the voice agent's very next
-turn.
+team queries it by voice on the web, through an agent built on
+[Moss Voice Agents](https://docs.moss.dev/docs/voice-agents/voice-agents);
+the WebRTC transport, speech-to-text, language model, and
+text-to-speech all run on Moss-managed infrastructure.
+
+The enterprise side runs on **OpenClaw in Slack**. Researchers add,
+edit, and remove documents by talking to a bot in a private channel,
+the same place they already write up findings. The
+[`admin/`](./admin/) gateway is an OpenClaw process listening over
+Socket Mode; its [`moss-knowledge`](./admin/extensions/moss-knowledge/)
+extension writes straight into the same Moss index the voice agent
+reads. No ingestion pipeline to maintain, no content management system
+to log into, no engineer to ticket, no redeploy. A transcript uploaded
+at 14:02 is answerable by voice at 14:03 because Moss is the source of
+truth, not a cached copy of one.
 
 **Live demo:** <https://mossaic.vercel.app/>
 
-## Live-update, no redeploy
+## Two audiences, one architecture
 
-Employees curate the Moss index through OpenClaw in Slack - adding,
-editing, removing knowledge - and those changes are live on the voice
-agent's next turn. Nothing ships in the software sense: no worker
-rebuild, no agent redeploy, no CI. Employees are updating **data**,
-not releasing code. The boundary between public and employee surfaces
-is at the *capability* layer (which SDK methods each may call), not
-the data layer - they share one Moss project.
+**For OpenClaw developers.** [`admin/`](./admin/) is a vanilla
+OpenClaw gateway with three extensions you can read end-to-end:
+[`moss-knowledge`](./admin/extensions/moss-knowledge/) for corpus
+writes, [`neon-sql`](./admin/extensions/neon-sql/) for read-only
+session queries, [`rate-limiter`](./admin/extensions/rate-limiter/)
+for per-user budgets. The voice worker ships twice in the same
+shape: [`voice-agent/`](./voice-agent/) on the Moss-managed runtime,
+[`voice-agent-livekit/`](./voice-agent-livekit/) on raw LiveKit Cloud
+with explicit speech-to-text, language-model, and text-to-speech
+providers. Same retrieval path, no proprietary glue.
+
+**For enterprise.** Curation happens inside Slack, where research is
+already written up. Who's in the private channel is who can write to
+the index; the voice surface only reads. Every session is logged to
+Neon Postgres for audit. Each surface deploys independently
+(`web/` to Vercel, `voice-agent/` to Moss-managed infra, `admin/`
+to your own VM with sops-encrypted secrets and systemd) but all
+three hit one Moss project, so the boundary between public and
+employee surfaces sits in the capability layer (which SDK methods
+each may call), not the data layer.
 
 ## Architecture
 
