@@ -59,6 +59,12 @@ The optional surfaces light up the full enterprise story:
 Full deploy reference (env vars, sops-age workflow, per-surface
 troubleshooting): [`docs/deploy.md`](./docs/deploy.md).
 
+Once it is up, [`docs/demo.md`](./docs/demo.md) is the fifteen to
+twenty minute end-to-end script: three acts (voice surface, admin
+surface, the closing question), the eight hero queries with what
+each one is meant to surface, and the Slack ingest walkthrough where
+a dropped document is queryable on the very next voice turn.
+
 ## Two audiences, one architecture
 
 **For OpenClaw developers.** [`admin/`](./admin/) is a vanilla
