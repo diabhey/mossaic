@@ -13,6 +13,12 @@ import { APP_CONFIG } from "@/app-config";
 import { useConnection } from "@/hooks/useConnection";
 import { ChatTranscript } from "./chat-transcript";
 
+const SUGGESTED_QUESTIONS = [
+  "What slows down approvals?",
+  "Did mobile v2 actually help?",
+  "Is anyone paying out of pocket?",
+] as const;
+
 function Orb({
   state = "idle",
   onClick,
@@ -34,7 +40,7 @@ function Orb({
     >
       <div
         aria-hidden
-        className="pointer-events-none absolute -inset-10 rounded-full bg-[radial-gradient(circle_at_center,rgba(74,124,44,0.22),rgba(45,80,22,0.08)_40%,transparent_70%)] blur-2xl sm:-inset-12 lg:-inset-14"
+        className="pointer-events-none absolute -inset-12 rounded-full bg-[radial-gradient(circle_at_center,rgba(74,124,44,0.22),rgba(45,80,22,0.08)_40%,transparent_70%)] blur-2xl sm:-inset-14 lg:-inset-16"
       />
 
       <motion.div
@@ -43,7 +49,7 @@ function Orb({
           opacity: [0.85, 1, 0.85],
         }}
         transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-        className="pointer-events-none absolute h-[170px] w-[170px] rounded-full bg-[radial-gradient(circle_at_30%_30%,rgba(138,171,110,0.45),rgba(74,124,44,0.35)_50%,rgba(45,80,22,0.15)_80%)] shadow-[0_0_80px_24px_rgba(45,80,22,0.12)] sm:h-[200px] sm:w-[200px] lg:h-[220px] lg:w-[220px]"
+        className="pointer-events-none absolute h-[220px] w-[220px] rounded-full bg-[radial-gradient(circle_at_30%_30%,rgba(138,171,110,0.45),rgba(74,124,44,0.35)_50%,rgba(45,80,22,0.15)_80%)] shadow-[0_0_100px_32px_rgba(45,80,22,0.14)] sm:h-[250px] sm:w-[250px] lg:h-[280px] lg:w-[280px]"
       />
 
       <motion.button
@@ -52,7 +58,7 @@ function Orb({
         disabled={!interactive}
         whileHover={interactive ? { scale: 1.02 } : undefined}
         whileTap={interactive ? { scale: 0.98 } : undefined}
-        className={`relative flex h-[140px] w-[140px] flex-col items-center justify-center rounded-full border border-[#2d5016]/25 bg-gradient-to-br from-[#4a7c2c]/20 via-[#2d5016]/10 to-transparent backdrop-blur-sm sm:h-[160px] sm:w-[160px] lg:h-[180px] lg:w-[180px] ${
+        className={`relative flex h-[180px] w-[180px] flex-col items-center justify-center rounded-full border border-[#2d5016]/25 bg-gradient-to-br from-[#4a7c2c]/20 via-[#2d5016]/10 to-transparent backdrop-blur-sm sm:h-[200px] sm:w-[200px] lg:h-[220px] lg:w-[220px] ${
           interactive ? "cursor-pointer" : "cursor-default"
         }`}
       >
@@ -60,7 +66,7 @@ function Orb({
           aria-hidden
           className="absolute inset-3 rounded-full bg-[radial-gradient(circle_at_35%_30%,rgba(255,255,255,0.5),transparent_55%)]"
         />
-        <div className="relative flex flex-col items-center gap-2 px-4 text-center sm:gap-2.5 sm:px-5">
+        <div className="relative flex flex-col items-center gap-2 px-4 text-center sm:gap-3 sm:px-6">
           {children}
         </div>
       </motion.button>
@@ -98,12 +104,12 @@ function AgentSession({ onDisconnect }: { onDisconnect: () => void }) {
     <div className="flex w-full flex-col items-center gap-6">
       <Orb state={state as never}>
         <StateLabel state={state} />
-        <div className="h-10 w-28">
+        <div className="h-12 w-32">
           <BarVisualizer
             state={state}
             trackRef={audioTrack}
             barCount={7}
-            options={{ minHeight: 4 }}
+            options={{ minHeight: 5 }}
             className="h-full w-full"
           />
         </div>
@@ -164,6 +170,23 @@ export function VoiceWidget() {
         connectionState === "error") && (
         <>
           <ConnectScreen onConnect={connect} />
+
+          <p className="mt-8 max-w-md text-center font-serif text-sm italic text-neutral-500 sm:text-base">
+            Voice recall over research on Outlay, a fictional
+            expense-tracking tool.
+          </p>
+
+          <ul className="mt-5 flex flex-wrap items-center justify-center gap-2 px-4 sm:gap-2.5">
+            {SUGGESTED_QUESTIONS.map((q) => (
+              <li
+                key={q}
+                className="rounded-full border border-[#d0d0c8] bg-white/60 px-3 py-1 text-[11px] text-neutral-600 backdrop-blur-sm sm:text-xs"
+              >
+                "{q}"
+              </li>
+            ))}
+          </ul>
+
           {connectionState === "error" && error && (
             <div className="mt-6 w-full max-w-sm rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-center text-xs text-red-700">
               {error}
