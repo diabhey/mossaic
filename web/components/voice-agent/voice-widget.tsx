@@ -34,7 +34,7 @@ function Orb({
     >
       <div
         aria-hidden
-        className="pointer-events-none absolute -inset-24 rounded-full bg-[radial-gradient(circle_at_center,rgba(217,70,239,0.35),rgba(168,85,247,0.15)_40%,transparent_70%)] blur-3xl"
+        className="pointer-events-none absolute -inset-10 rounded-full bg-[radial-gradient(circle_at_center,rgba(74,124,44,0.22),rgba(45,80,22,0.08)_40%,transparent_70%)] blur-2xl sm:-inset-12 lg:-inset-14"
       />
 
       <motion.div
@@ -43,7 +43,7 @@ function Orb({
           opacity: [0.85, 1, 0.85],
         }}
         transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-        className="pointer-events-none absolute h-[380px] w-[380px] rounded-full bg-[radial-gradient(circle_at_30%_30%,rgba(244,114,182,0.55),rgba(168,85,247,0.3)_50%,rgba(59,7,100,0.1)_80%)] shadow-[0_0_120px_40px_rgba(217,70,239,0.35)]"
+        className="pointer-events-none absolute h-[170px] w-[170px] rounded-full bg-[radial-gradient(circle_at_30%_30%,rgba(138,171,110,0.45),rgba(74,124,44,0.35)_50%,rgba(45,80,22,0.15)_80%)] shadow-[0_0_80px_24px_rgba(45,80,22,0.12)] sm:h-[200px] sm:w-[200px] lg:h-[220px] lg:w-[220px]"
       />
 
       <motion.button
@@ -52,15 +52,15 @@ function Orb({
         disabled={!interactive}
         whileHover={interactive ? { scale: 1.02 } : undefined}
         whileTap={interactive ? { scale: 0.98 } : undefined}
-        className={`relative flex h-[320px] w-[320px] flex-col items-center justify-center rounded-full border border-fuchsia-400/20 bg-gradient-to-br from-fuchsia-500/25 via-violet-600/15 to-transparent backdrop-blur-sm ${
+        className={`relative flex h-[140px] w-[140px] flex-col items-center justify-center rounded-full border border-[#2d5016]/25 bg-gradient-to-br from-[#4a7c2c]/20 via-[#2d5016]/10 to-transparent backdrop-blur-sm sm:h-[160px] sm:w-[160px] lg:h-[180px] lg:w-[180px] ${
           interactive ? "cursor-pointer" : "cursor-default"
         }`}
       >
         <div
           aria-hidden
-          className="absolute inset-4 rounded-full bg-[radial-gradient(circle_at_35%_30%,rgba(255,255,255,0.15),transparent_55%)]"
+          className="absolute inset-3 rounded-full bg-[radial-gradient(circle_at_35%_30%,rgba(255,255,255,0.5),transparent_55%)]"
         />
-        <div className="relative flex flex-col items-center gap-4 px-8 text-center">
+        <div className="relative flex flex-col items-center gap-2 px-4 text-center sm:gap-2.5 sm:px-5">
           {children}
         </div>
       </motion.button>
@@ -81,10 +81,10 @@ function StateLabel({ state }: { state: string }) {
             : "Ready";
 
   return (
-    <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.2em] text-fuchsia-200/80">
+    <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.2em] text-[#2d5016]">
       <span className="relative flex h-1.5 w-1.5">
-        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-fuchsia-300 opacity-60" />
-        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-fuchsia-400" />
+        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#4a7c2c] opacity-60" />
+        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#2d5016]" />
       </span>
       {label}
     </div>
@@ -95,15 +95,15 @@ function AgentSession({ onDisconnect }: { onDisconnect: () => void }) {
   const { state, audioTrack } = useVoiceAssistant();
 
   return (
-    <div className="flex w-full flex-col items-center gap-8">
+    <div className="flex w-full flex-col items-center gap-6">
       <Orb state={state as never}>
         <StateLabel state={state} />
-        <div className="h-16 w-48">
+        <div className="h-10 w-28">
           <BarVisualizer
             state={state}
             trackRef={audioTrack}
             barCount={7}
-            options={{ minHeight: 6 }}
+            options={{ minHeight: 4 }}
             className="h-full w-full"
           />
         </div>
@@ -113,7 +113,7 @@ function AgentSession({ onDisconnect }: { onDisconnect: () => void }) {
 
       <DisconnectButton
         onClick={onDisconnect}
-        className="rounded-full border border-neutral-800 px-4 py-2 text-[11px] font-medium uppercase tracking-[0.2em] text-neutral-400 transition-colors hover:border-pink-500/60 hover:text-pink-300"
+        className="rounded-full border border-neutral-300 bg-white/60 px-4 py-2 text-[11px] font-medium uppercase tracking-[0.2em] text-neutral-600 transition-colors hover:border-[#2d5016]/50 hover:text-[#2d5016]"
       >
         End conversation
       </DisconnectButton>
@@ -124,13 +124,10 @@ function AgentSession({ onDisconnect }: { onDisconnect: () => void }) {
 function ConnectScreen({ onConnect }: { onConnect: () => void }) {
   return (
     <Orb onClick={onConnect}>
-      <span className="text-[11px] font-medium uppercase tracking-[0.25em] text-fuchsia-200/80">
-        Mossaic
-      </span>
-      <p className="text-lg text-white/90">{APP_CONFIG.startButtonText}</p>
+      <p className="text-xs text-neutral-700 sm:text-sm">{APP_CONFIG.startButtonText}</p>
       <svg
         viewBox="0 0 24 24"
-        className="h-5 w-5 text-fuchsia-200/80"
+        className="h-4 w-4 text-[#2d5016] sm:h-5 sm:w-5"
         fill="none"
         stroke="currentColor"
         strokeWidth="2"
@@ -149,10 +146,10 @@ function ConnectScreen({ onConnect }: { onConnect: () => void }) {
 function ConnectingScreen() {
   return (
     <Orb state="connecting">
-      <span className="text-[11px] font-medium uppercase tracking-[0.25em] text-fuchsia-200/80">
+      <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#2d5016] border-t-transparent" />
+      <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-[#2d5016]">
         Connecting
       </span>
-      <div className="h-8 w-8 animate-spin rounded-full border-2 border-fuchsia-400 border-t-transparent" />
     </Orb>
   );
 }
@@ -168,7 +165,7 @@ export function VoiceWidget() {
         <>
           <ConnectScreen onConnect={connect} />
           {connectionState === "error" && error && (
-            <div className="mt-6 w-full max-w-sm rounded-lg border border-red-900/50 bg-red-950/40 px-4 py-2 text-center text-xs text-red-300">
+            <div className="mt-6 w-full max-w-sm rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-center text-xs text-red-700">
               {error}
             </div>
           )}

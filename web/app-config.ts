@@ -14,7 +14,7 @@ export interface AppConfig {
 
 export const APP_CONFIG: AppConfig = {
   companyName: "Mossaic",
-  pageTitle: "Mossaic. Ask your research, out loud.",
+  pageTitle: "Mossaic — Ask your research, out loud.",
   pageDescription:
     "Voice recall across user interviews, surveys, persona documents, and customer success notes. Grounded in real user words, cited to source.",
   supportsChatInput: true,

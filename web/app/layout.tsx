@@ -1,6 +1,19 @@
 import type { Metadata } from "next";
+import { Geist, Playfair_Display } from "next/font/google";
 import { APP_CONFIG } from "@/app-config";
 import "@/styles/globals.css";
+
+const geist = Geist({
+  subsets: ["latin"],
+  variable: "--font-geist-sans",
+  display: "swap",
+});
+
+const playfair = Playfair_Display({
+  subsets: ["latin"],
+  variable: "--font-playfair",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: APP_CONFIG.pageTitle,
@@ -13,8 +26,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
-      <body className="min-h-screen bg-neutral-950 text-white antialiased">
+    <html lang="en" className={`${geist.variable} ${playfair.variable}`}>
+      <body className="min-h-[100dvh] bg-[#fafaf8] font-sans text-neutral-900 antialiased">
         {children}
       </body>
     </html>
