@@ -26,7 +26,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${geist.variable} ${playfair.variable}`}>
+    <html lang="en" className={`${geist.variable} ${playfair.variable} scroll-smooth`}>
       <body className="min-h-[100dvh] bg-[#fafaf8] font-sans text-neutral-900 antialiased">
         {children}
       </body>
