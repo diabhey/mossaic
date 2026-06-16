@@ -314,7 +314,7 @@ pydantic-core==2.46.0
     # via pydantic
 pygments==2.20.0
     # via rich
-pyjwt==2.12.1
+pyjwt==2.13.0
     # via
     #   livekit-agents
     #   livekit-api
