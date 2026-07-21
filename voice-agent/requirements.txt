@@ -268,7 +268,7 @@ packaging==26.0
     #   huggingface-hub
     #   onnxruntime
     #   transformers
-pillow==12.2.0
+pillow==12.3.0
     # via livekit-agents
 prometheus-client==0.25.0
     # via livekit-agents
