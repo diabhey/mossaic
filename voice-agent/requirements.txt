@@ -297,7 +297,7 @@ protobuf==6.33.6
     #   proto-plus
 psutil==7.2.2
     # via livekit-agents
-pyasn1==0.6.3
+pyasn1==0.6.4
     # via pyasn1-modules
 pyasn1-modules==0.4.2
     # via google-auth
