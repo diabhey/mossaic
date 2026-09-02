@@ -360,7 +360,7 @@ tqdm==4.67.3
     #   huggingface-hub
     #   openai
     #   transformers
-transformers==5.0.0rc3
+transformers==5.10.1
     # via livekit-plugins-turn-detector
 typer==0.24.1
     # via livekit-agents
