@@ -1,0 +1,39 @@
+# Security fixes only. open-pull-requests-limit: 0 turns off routine
+# version-bump PRs; Dependabot security updates still open, grouped so
+# each directory gets one PR for all of its fixes.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories:
+      - /web
+      - /corpus
+      - /admin/extensions/moss-knowledge
+      - /admin/extensions/neon-sql
+      - /admin/extensions/rate-limiter
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: uv
+    directory: /voice-agent
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: pip
+    directory: /voice-agent-livekit
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]

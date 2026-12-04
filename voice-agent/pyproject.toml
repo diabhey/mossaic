@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Moss-managed voice agent with automatic Moss semantic retrieval"
 requires-python = ">=3.12"
 dependencies = [
-    "moss-voice-agent-manager[all-providers]>=1.0.0b14",
+    "moss-voice-agent-manager[all-providers]>=1.0.0b15",
     "moss>=1.0.0",
     "python-dotenv>=1.0.0",
     "asyncpg>=0.29",
